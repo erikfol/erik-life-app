@@ -1,6 +1,6 @@
 // One Health section (General Health, Dental, Eye, HSA): the shared record table over the section's CSV. General Health,
 // Dental and Eye also have a General information box (shared/js/infobox.js, like a pet's) and future appointments with a
-// banner like a pet's above it. A section with
+// banner like a pet's above it, and are kept for each person on the people list (a pill each, ＋ Add person). A section with
 // accounts (the HSA: FLORES, WealthCare…) has a box per account instead, like a Loan/CC card: the account's title,
 // sign-in hint, website and total balance above its own table of entries.
 import { esc, toast, money } from '../../../shared/js/util.js';
@@ -11,8 +11,9 @@ import { appointmentStatus } from '../../../shared/js/appointments.js';
 import { inDays, todayIso } from '../../../shared/js/dates.js';
 import { staleAccounts, STALE_DAYS, VERY_STALE_DAYS } from '../alerts.js';
 import {
-    HEALTH_DIR, INFO_PATH, loadRecords, saveRecords, loadLocations, saveLocations, loadAccounts, saveAccounts, newAccount,
-    accountSection, appointmentsSection, notesSection, loadInfo, saveInfo, invoicesDir, PAID_CHOICES, owedRecords,
+    SECTIONS, HEALTH_DIR, loadRecords, saveRecords, loadLocations, saveLocations, loadAccounts, saveAccounts, newAccount,
+    accountSection, appointmentsSection, notesSection, loadInfo, saveInfo, infoPath, invoicesDir, PAID_CHOICES, owedRecords,
+    savePeople, newPerson, personSection, personHref,
 } from '../records.js';
 
 let checks = []; // one "has unsaved edits?" per table and account box on the page
@@ -40,33 +41,52 @@ const appointmentBanner = rows => {
         : `<div class="banner green"><strong>Next appointment ${inDays(s.days)}:</strong> ${what}</div>`;
 };
 
-export async function renderSection(el, section) {
+/** A pill per person, then ＋ Add person; active: the person whose page it is, or 'add'. */
+const peoplePills = (section, people, active) => `<nav class="pillnav" style="margin-top:10px">${people.map(p => `<a href="${esc(personHref(section, p, people))}"${
+    p === active ? ' class="active"' : ''}>${esc(p.name)}</a>`).join('')}<a href="#${esc(section.id)}/add"${active === 'add' ? ' class="active"' : ''}
+    title="Someone else to keep General Health, Dental and Eye for">＋ Add person</a></nav>`;
+
+/** The sections a person is kept in, for the messages: "General Health, Dental and Eye". */
+const peopleSections = () => SECTIONS.filter(s => s.people).map(s => s.label).join(', ').replace(/, ([^,]+)$/, ' and $1');
+
+/**
+ * Draw a section. One kept for each person (General Health, Dental, Eye) takes { person, people, go }: whose page it is,
+ * everyone (the pills), and page.go to open another page once someone is renamed or removed.
+ */
+export async function renderSection(el, section, who = {}) {
     el.innerHTML = '<p class="muted">Loading…</p>';
     if (section.accounts) return renderAccounts(el, section);
+    const { person = null, people = [] } = who;
+    const whole = section; // the section as the menu has it (its column settings are everyone's)
+    if (person) section = personSection(section, person);
     const appts = section.appointments && appointmentsSection(section), notes = section.notes && notesSection(section);
     const [rows, locations, apptRows, allInfo, noteRows] = await Promise.all([loadRecords(section), loadLocations(),
-        appts ? loadRecords(appts) : null, section.info ? loadInfo() : null, notes ? loadRecords(notes) : null]);
+        appts ? loadRecords(appts) : null, section.info ? loadInfo(person) : null, notes ? loadRecords(notes) : null]);
     // "Information in …, appointments in …, records in … in your folder." (just "Saved in …" with only records)
-    const files = [section.info && ['information', INFO_PATH], appts && ['appointments', appts.path], ['records', section.path],
+    const files = [section.info && ['information', infoPath(person)], appts && ['appointments', appts.path], ['records', section.path],
         notes && [notes.label.toLowerCase(), notes.path]].filter(Boolean);
     const where = files.length === 1 ? `Saved in <code>${esc(section.path)}</code>`
         : files.map(([what, path]) => `${what} in <code>${esc(path)}</code>`).join(', ').replace(/^./, c => c.toUpperCase());
     const box = (id, title) => `<section><h2>${title}</h2><div id="${id}"></div></section>`;
+    const several = people.length > 1; // tables shared by everyone say so in ⚙ Columns
     el.innerHTML = `
-        <h1 class="page">${esc(section.label)}</h1>
+        <h1 class="page">${esc(section.label)}${person && several ? ` · ${esc(person.name)}` : ''}</h1>
+        ${person ? peoplePills(whole, people, person) : ''}
         <div id="owed-banner"></div>
         ${appts ? '<div id="appt-banner"></div>' : ''}
         <p class="lead">${where} in your folder.</p>
         ${section.info ? '<section><h2 class="info-head" id="info-head"></h2><div id="info-links"></div><div id="info"></div></section>' : ''}
         ${appts ? box('appointments', 'Future appointments') : ''}
         ${section.info || appts ? box('records', 'Records') : '<section id="records"></section>'}
-        ${notes ? box('notes', esc(notes.label)) : ''}`;
+        ${notes ? box('notes', esc(notes.label)) : ''}
+        ${person ? '<div class="row" style="margin-top:6px" id="person-row"></div>' : ''}`;
+    if (person) personButtons(el.querySelector('#person-row'), whole, person, people, who.go);
     if (section.info) {
         // Re-read the file before each save, so another section's box or link saved since this page loaded stays.
         const changeInfo = async change => {
-            const latest = await loadInfo();
+            const latest = await loadInfo(person);
             change(latest);
-            await saveInfo(latest);
+            await saveInfo(latest, person);
             Object.assign(allInfo, latest);
         };
         const info = infoBox(el.querySelector('#info'), {
@@ -98,12 +118,12 @@ export async function renderSection(el, section) {
                 await saveRecords(appts, left);
                 toast('Moved to Records: fill in anything left blank with ✎ Edit', 'ok');
                 forget();
-                renderSection(el, section);
+                renderSection(el, whole, who);
             } catch (err) { toast(`Couldn't move it: ${err.message}`, 'bad'); }
         };
         const apptTable = recordTable(el.querySelector('#appointments'), {
             columns: appts.columns.map(c => (c.name === 'Location' ? { ...c, suggestions: offices } : c)),
-            columnsId: `health/${section.id}-appointments`,
+            columnsId: `health/${section.id}-appointments`, sharedBy: several ? `everyone's ${section.label} Future appointments` : '',
             rows: apptRows,
             save: async r => { await saveRecords(appts, r); drawBanner(r); },
             rowActions: [{ label: '→ Records', title: 'Move this appointment down to Records: the columns Records has are filled in from it, the rest is left blank to fill in', run: moveToRecords }],
@@ -116,7 +136,7 @@ export async function renderSection(el, section) {
     drawOwed(rows);
     const table = recordTable(el.querySelector('#records'), {
         columns: section.columns,
-        columnsId: `health/${section.id}-records`,
+        columnsId: `health/${section.id}-records`, sharedBy: several ? `everyone's ${section.label} Records` : '',
         rows,
         save: async rows => { await saveRecords(section, rows); drawOwed(rows); },
         choices: { Location: location, ...PAID_CHOICES },
@@ -126,13 +146,93 @@ export async function renderSection(el, section) {
     if (notes) { // General Health's Personal Notes: its body Location list is the same as the old Records'
         const notesTable = recordTable(el.querySelector('#notes'), {
             columns: notes.columns,
-            columnsId: `health/${section.id}-notes`,
+            columnsId: `health/${section.id}-notes`, sharedBy: several ? `everyone's ${notes.label}` : '',
             rows: noteRows,
             save: rows => saveRecords(notes, rows),
             choices: { Location: location },
         });
         checks.push(() => notesTable.hasUnsavedEdits());
     }
+}
+
+
+/**
+ * Under a person's page: ✎ Rename (their files keep their names) and Remove (everyone but the first, whose files are the
+ * ones without a prefix; their files stay, and adding the same name again brings them back). People are the same on
+ * General Health, Dental and Eye, so either changes all three.
+ */
+function personButtons(row, section, person, people, go) {
+    const busy = () => hasUnsavedEdits() && (toast('Save or cancel the edits on this page first', 'bad'), true);
+    const show = () => {
+        row.innerHTML = `<span class="spacer"></span>
+            <button type="button" class="small" data-person-rename>✎ Rename ${esc(person.name)}</button>
+            ${person.prefix && people.length > 1 ? `<button type="button" class="danger small" data-person-remove>Remove ${esc(person.name)}</button>` : ''}`;
+        row.querySelector('[data-person-rename]').onclick = () => { if (!busy()) rename(); };
+        const remove = row.querySelector('[data-person-remove]');
+        if (remove) remove.onclick = async () => {
+            if (busy()) return;
+            if (!confirm(`Remove ${person.name} from ${peopleSections()}?\n\nTheir files (${HEALTH_DIR}/${person.prefix}-…) stay in your folder: add ${person.name} again to bring them back.`)) return;
+            try {
+                await savePeople(people.filter(p => p !== person));
+            } catch (err) { return toast(`Couldn't save: ${err.message}`, 'bad'); }
+            toast(`Removed ${person.name}`, 'ok');
+            go(section.id);
+        };
+    };
+    const rename = () => {
+        row.innerHTML = `<span class="spacer"></span>
+            <label class="field" style="flex-direction:row;align-items:center;gap:8px">Name<input type="text" data-person-name value="${esc(person.name)}"></label>
+            <button type="button" class="small" data-person-cancel>Cancel</button>
+            <button type="button" class="small primary" data-person-save>Save name</button>`;
+        const input = row.querySelector('[data-person-name]');
+        input.focus();
+        input.select();
+        row.querySelector('[data-person-cancel]').onclick = show;
+        const save = async () => {
+            const name = input.value.trim();
+            if (!name) return toast('Type a name', 'bad');
+            if (people.some(p => p !== person && p.name.toLowerCase() === name.toLowerCase())) return toast(`There's already a ${name}`, 'bad');
+            try {
+                await savePeople(people.map(p => (p === person ? { ...p, name } : p)));
+            } catch (err) { return toast(`Couldn't save: ${err.message}`, 'bad'); }
+            toast('Saved', 'ok');
+            go(personHref(section, person, people).slice(1));
+        };
+        row.querySelector('[data-person-save]').onclick = save;
+        input.onkeydown = e => { if (e.key === 'Enter') save(); else if (e.key === 'Escape') show(); };
+    };
+    show();
+}
+
+/** "＋ Add person": someone else to keep General Health, Dental and Eye for, each in files of their own. */
+export function renderAddPerson(el, section, people, go) {
+    el.innerHTML = `
+        <h1 class="page">${esc(section.label)}</h1>
+        ${peoplePills(section, people, 'add')}
+        <section>
+            <h2>Add a person</h2>
+            <form id="person-form" class="new-vehicle">
+                <label class="field">Name<input type="text" name="name" required autocomplete="off"></label>
+                <p class="muted">They get ${esc(peopleSections())} pages of their own (General information, Future appointments and
+                    Records), kept in <code>${esc(HEALTH_DIR)}/</code> in files that start with their name.</p>
+                <div class="row"><button class="primary">Add person</button></div>
+            </form>
+        </section>`;
+    el.querySelector('[name=name]').focus();
+    el.querySelector('#person-form').onsubmit = async e => {
+        e.preventDefault();
+        const name = String(new FormData(e.target).get('name')).trim();
+        if (!name) return toast('Type a name', 'bad');
+        const known = people.find(p => p.name.toLowerCase() === name.toLowerCase());
+        if (known) return go(personHref(section, known, people).slice(1));
+        const person = newPerson(people, name);
+        const list = [...people, person];
+        try {
+            await savePeople(list);
+        } catch (err) { return toast(`Couldn't save: ${err.message}`, 'bad'); }
+        toast(`Added ${name}`, 'ok');
+        go(personHref(section, person, list).slice(1));
+    };
 }
 
 

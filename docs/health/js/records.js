@@ -50,8 +50,9 @@ export function owedRecords(rows) {
 
 // Column kinds are the shared record table's (shared/js/recordtable.js). `info`: the General information fields a
 // section starts with (any can be renamed or removed). `notes`: a second table after Records ({ label, path, columns }).
+// `people`: kept for each person on the people list (a pill each), every one in files of their own (personSection).
 export const SECTIONS = [
-    { id: 'general', label: 'General Health', path: `${HEALTH_DIR}/general_records.csv`,
+    { id: 'general', label: 'General Health', path: `${HEALTH_DIR}/general_records.csv`, people: true,
         info: ['Doctor', 'Practice', 'Phone', 'Address', 'Website', 'Blood Type', 'Allergies', 'Medications', 'Notes'], columns: RECORD_COLUMNS,
         // General Health's first table (it was its Records): notes by body location (the Location list in locations.json)
         notes: { label: 'Personal Notes', path: `${HEALTH_DIR}/general_health.csv`, columns: [
@@ -61,10 +62,10 @@ export const SECTIONS = [
             { name: 'Additional Notes', kind: 'text' },
         ] },
         appointments: { path: `${HEALTH_DIR}/general_appointments.csv`, columns: APPOINTMENT_COLUMNS } },
-    { id: 'dental', label: 'Dental', path: `${HEALTH_DIR}/dental.csv`,
+    { id: 'dental', label: 'Dental', path: `${HEALTH_DIR}/dental.csv`, people: true,
         info: ['Dentist', 'Office', 'Phone', 'Address', 'Website', 'Notes'], columns: DENTAL_RECORD_COLUMNS,
         appointments: { path: `${HEALTH_DIR}/dental_appointments.csv`, columns: APPOINTMENT_COLUMNS } },
-    { id: 'eye', label: 'Eye', path: `${HEALTH_DIR}/eye.csv`,
+    { id: 'eye', label: 'Eye', path: `${HEALTH_DIR}/eye.csv`, people: true,
         info: ['Eye Doctor', 'Office', 'Phone', 'Address', 'Website', 'Prescription', 'Notes'], columns: RECORD_COLUMNS,
         appointments: { path: `${HEALTH_DIR}/eye_appointments.csv`, columns: APPOINTMENT_COLUMNS } },
     // Several accounts (FLORES, WealthCare…), each with its own entries file; see loadAccounts.
@@ -77,8 +78,53 @@ export const SECTIONS = [
         { name: 'Invoices', kind: 'files', noun: 'invoice' },
     ] },
 ];
-/** Where a section's invoices are kept (an HSA account's in its own folder). */
-export const invoicesDir = (section, account = null) => `${HEALTH_DIR}/invoices/${section.id}${account ? '-' + account.id : ''}`;
+/** Where a section's invoices are kept (an HSA account's, or a person's with a prefix, in a folder of its own). */
+export function invoicesDir(section, account = null) {
+    const own = account ? account.id : section.person?.prefix;
+    return `${HEALTH_DIR}/invoices/${section.id}${own ? '-' + own : ''}`;
+}
+
+// The people General Health, Dental and Eye are kept for: [{ id, name, prefix }], a pill each on those pages. A
+// person's files are the section's with their prefix in front (Records sam-dental.csv, General information
+// sam-info.json); prefix '' = the files without one, the records kept before there was a list. The names are
+// kept in inputs/ only, never in the code (the site is public). Until the list is saved there's just one person.
+export const PEOPLE_PATH = `${HEALTH_DIR}/people.json`;
+const START_PEOPLE = [{ id: 'me', name: 'Me', prefix: '' }];
+
+export async function loadPeople(track = true) {
+    const text = track ? await readTracked(PEOPLE_PATH) : await fs.readText(PEOPLE_PATH);
+    const list = text === null ? null : JSON.parse(text).people;
+    return Array.isArray(list) && list.length ? list : START_PEOPLE.map(p => ({ ...p }));
+}
+
+export async function savePeople(list) {
+    await writeTracked(PEOPLE_PATH, JSON.stringify({ people: list }, null, 2) + '\n');
+}
+
+/** A new person called `name`, with an id and a file prefix of their own ('Sam' → sam, sam-dental.csv). */
+export function newPerson(list, name) {
+    const base = slug(name) || 'person';
+    let id = base;
+    // 'add' is the ＋ Add person page's address; a prefix left by someone removed is free again (their files come back)
+    for (let n = 2; id === 'add' || list.some(p => p.id === id || p.prefix === id); n++) id = `${base}-${n}`;
+    return { id, name, prefix: id };
+}
+
+/** `path` (a file in inputs/health/) as `person`'s: their prefix in front of the file name. */
+const personFile = (person, path) => (person.prefix ? path.replace(/[^/]+$/, name => `${person.prefix}-${name}`) : path);
+
+/** A section as one person's pages: the same tables, in that person's files. */
+export const personSection = (section, person) => ({
+    ...section, person, path: personFile(person, section.path),
+    ...(section.appointments ? { appointments: { ...section.appointments, path: personFile(person, section.appointments.path) } } : {}),
+    ...(section.notes ? { notes: { ...section.notes, path: personFile(person, section.notes.path) } } : {}),
+});
+
+/** The address of a person's page in a section: the first person's is the section's own (#dental), others' #dental/<id>. */
+export const personHref = (section, person, people) => `#${section.id}${person === people[0] ? '' : '/' + person.id}`;
+
+/** Where a person's General information is kept. */
+export const infoPath = (person = null) => (person ? personFile(person, INFO_PATH) : INFO_PATH);
 
 /** A section's `notes` table (General Health's Personal Notes) as a table of its own. */
 export const notesSection = section => ({ ...section, ...section.notes });
@@ -159,10 +205,11 @@ export const accountSection = (section, account) => ({ ...section, path: `${HEAL
  * url, hint }] } }. A section not saved yet starts with its `info` fields, blank. links: websites next to the box's
  * heading with their sign-in hints, like a Loan/CC card's (kept in inputs/, never in the code: the site is public); a
  * section saved when it had one link holds { linkText, url, hint }, read as a list of one.
- * track: false for read-only use.
+ * person: whose (each has a file of their own, infoPath); track: false for read-only use.
  */
-export async function loadInfo(track = true) {
-    const text = track ? await readTracked(INFO_PATH) : await fs.readText(INFO_PATH);
+export async function loadInfo(person = null, track = true) {
+    const path = infoPath(person);
+    const text = track ? await readTracked(path) : await fs.readText(path);
     const saved = text === null ? {} : JSON.parse(text);
     const sections = saved.sections || {};
     return {
@@ -172,8 +219,8 @@ export async function loadInfo(track = true) {
     };
 }
 
-export async function saveInfo(data) {
-    await writeTracked(INFO_PATH, JSON.stringify({ sections: data.sections, links: data.links }, null, 2) + '\n');
+export async function saveInfo(data, person = null) {
+    await writeTracked(infoPath(person), JSON.stringify({ sections: data.sections, links: data.links }, null, 2) + '\n');
 }
 
 export async function loadLocations() {
