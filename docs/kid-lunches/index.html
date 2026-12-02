@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="css/lunches.css">
     <!-- app-version:start (written by tools/stamp_version.py) -->
     <script type="module">
-        const VERSION = "20261128134053";
+        const VERSION = "20261202115556";
         const FILES = ["css/lunches.css", "js/app.js", "js/school.js", "js/store.js", "../dinner-planner/css/dinner.css", "../shared/css/app.css", "../shared/css/base.css", "../shared/css/records.css", "../shared/js/csv.js", "../shared/js/dates.js", "../shared/js/dropbox.js", "../shared/js/fileguard.js", "../shared/js/folder.js", "../shared/js/fs.js", "../shared/js/util.js"];
         // After an update, fetch every file fresh once so new pages never run with old cached code.
         try {
@@ -38,7 +38,7 @@
     </header>
     <main>
         <div class="page-links">
-            <a class="ext-link" href="https://www.fdmealplanner.com/pages/calendar/?tenantId=3&amp;accountId=349&amp;locationId=1698" target="_blank" rel="noopener">EVS School Lunch Menu Site ↗</a>
+            <a class="ext-link" href="https://www.fdmealplanner.com/pages/calendar/?tenantId=3&amp;accountId=349&amp;locationId=1698&amp;mealPeriodId=2" target="_blank" rel="noopener">EVS School Lunch Menu Site ↗</a>
         </div>
         <div id="view"></div>
 
@@ -118,9 +118,10 @@
             <dialog id="school-dialog">
                 <form id="school-form" method="dialog">
                     <h2>School lunch menu</h2>
-                    <p class="hint">Paste the link to a month of the school's menu from FD MealPlanner (the page with the calendar of school lunches) and press Load. Each day's school lunch then shows on the calendar, just for reference. If the school changes its menu, press ↻ Reload.</p>
+                    <p class="hint">Paste the link to the school's lunch menu on FD MealPlanner (the page with the calendar of school lunches), pick the month and press Load. Each day's school lunch then shows on the calendar, just for reference. If the school changes its menu, press ↻ Reload.</p>
                     <div class="school-load">
-                        <input id="school-url" type="url" autocomplete="off" placeholder="https://www.fdmealplanner.com/pages/menuPrintout/?…" aria-label="Link to a month of the school menu">
+                        <input id="school-url" type="url" autocomplete="off" placeholder="https://www.fdmealplanner.com/pages/calendar/?…" aria-label="Link to the school menu">
+                        <select id="school-month" aria-label="Month to load"></select>
                         <button type="submit" class="btn primary" id="school-go">Load</button>
                     </div>
                     <div id="school-months"></div>

@@ -588,20 +588,31 @@ function renderSchoolMonths() {
         : '<p class="hint">No months loaded yet.</p>';
 }
 
+const monthOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
+/** The months to pick from (3 back to 6 ahead of today, plus `want` if it's outside that), with `want` picked. */
+function fillSchoolMonths(want) {
+    const now = new Date();
+    const yms = new Set(Array.from({ length: 10 }, (_, i) => monthOf(new Date(now.getFullYear(), now.getMonth() - 3 + i, 1))));
+    yms.add(want);
+    $('#school-month').innerHTML = [...yms].sort().map(ym => `<option value="${ym}"${ym === want ? ' selected' : ''}>${esc(school.monthLabel(ym))}</option>`).join('');
+}
+
 function openSchool() {
     renderSchoolMonths();
+    fillSchoolMonths(monthOf(state.cursor)); // the month the calendar is showing
     $('#school-dialog').showModal();
     $('#school-url').focus();
 }
 
-/** Load a month from a pasted link, or (`link` given) load a loaded month again. */
-async function loadSchoolMonth(link) {
+/** Load a month from a pasted link, or load a loaded month again (its saved link and month). */
+async function loadSchoolMonth(link, ym) {
     const btn = $('#school-go');
     btn.disabled = true;
     btn.textContent = 'Loading…';
     try {
-        const { ym, days } = await school.loadMonth(link);
-        toast(`Loaded the school menu for ${school.monthLabel(ym)}: ${days} school days`, 'ok');
+        const { ym: loaded, days } = await school.loadMonth(link, ym);
+        toast(`Loaded the school menu for ${school.monthLabel(loaded)}: ${days} school days`, 'ok');
         $('#school-url').value = '';
         renderSchoolMonths();
         renderCalendar();
@@ -696,12 +707,17 @@ function wire() {
     $('#open-school').onclick = openSchool;
     $('#school-form').onsubmit = guard(async ev => {
         ev.preventDefault();
-        if (!$('#school-url').value.trim()) return toast('Paste the link to a month of the school menu first.', 'bad');
-        await loadSchoolMonth($('#school-url').value);
+        if (!$('#school-url').value.trim()) return toast('Paste the link to the school menu first.', 'bad');
+        await loadSchoolMonth($('#school-url').value, $('#school-month').value);
     });
+    // A printout link says its month: show that one picked, since it's the one that loads.
+    $('#school-url').oninput = () => {
+        const ym = school.linkMonth($('#school-url').value);
+        if (ym) fillSchoolMonths(ym);
+    };
     $('#school-months').onclick = guard(async ev => {
         const reload = ev.target.closest('[data-school-reload]');
-        if (reload) return loadSchoolMonth(school.months()[reload.dataset.schoolReload].url);
+        if (reload) return loadSchoolMonth(school.months()[reload.dataset.schoolReload].url, reload.dataset.schoolReload);
         const remove = ev.target.closest('[data-school-remove]');
         if (!remove) return;
         await school.removeMonth(remove.dataset.schoolRemove);

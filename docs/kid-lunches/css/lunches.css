@@ -118,7 +118,8 @@
 .dp .cal-month .school-main { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dp #day-school .school { font-size: .85rem; padding: 7px 10px; }
 .dp .school-load { display: flex; gap: 8px; }
-.dp .school-load .btn { flex: 0 0 auto; }
+.dp .school-load .btn, .dp .school-load select { flex: 0 0 auto; width: auto; }
+.dp .school-load input { flex: 1 1 auto; min-width: 0; }
 
 /* What they ate: a mark on each item on the calendar (readable on every part's color), the 🍽 button on a day, and the
    dialogs to mark it and add it up. */
