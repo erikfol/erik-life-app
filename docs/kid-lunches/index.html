@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="css/lunches.css">
     <!-- app-version:start (written by tools/stamp_version.py) -->
     <script type="module">
-        const VERSION = "20261202155130";
+        const VERSION = "20261215132704";
         const FILES = ["css/lunches.css", "js/app.js", "js/school.js", "js/store.js", "../dinner-planner/css/dinner.css", "../shared/css/app.css", "../shared/css/base.css", "../shared/css/records.css", "../shared/js/csv.js", "../shared/js/dates.js", "../shared/js/dropbox.js", "../shared/js/fileguard.js", "../shared/js/folder.js", "../shared/js/fs.js", "../shared/js/util.js"];
         // After an update, fetch every file fresh once so new pages never run with old cached code.
         try {
@@ -45,7 +45,7 @@
         <!-- The Dinner Planner's calendar look (its styles sit under .dp); css/lunches.css adds the kids' boxes. -->
         <div id="app" class="dp" hidden>
             <div class="toolbar">
-                <div class="btn-group">
+                <div class="btn-group" id="cal-nav">
                     <button class="btn" id="cal-prev" aria-label="Previous">‹</button>
                     <button class="btn" id="cal-today">Today</button>
                     <button class="btn" id="cal-next" aria-label="Next">›</button>
@@ -54,6 +54,7 @@
                 <div class="btn-group">
                     <button class="btn view-btn active" data-view="week">Week</button>
                     <button class="btn view-btn" data-view="month">Month</button>
+                    <button class="btn view-btn" data-view="past" title="One kid's lunches on the last school days">Past days</button>
                 </div>
                 <button class="btn" id="open-eats" title="What each kid eats and leaves, from what you've marked">📊 What they eat</button>
                 <button class="btn" id="open-school">🏫 School menu</button>
@@ -63,9 +64,13 @@
             <div class="toolbar week-only">
                 <button class="btn" id="fill-week" title="A suggested lunch for every kid without one, from today to Friday">✨ Fill empty days</button>
             </div>
+            <div class="toolbar past-only" hidden>
+                <div class="btn-group" id="past-kids" aria-label="Whose lunches"></div>
+                <label class="past-count">Last <input id="past-count" type="number" min="1" max="200" step="1" inputmode="numeric" aria-label="How many school days"> school days</label>
+            </div>
             <div id="no-kids" class="banner" hidden>No kids yet. <button class="link" data-open-kids>Add them</button> and each one gets a lunch box on every day.</div>
             <div id="calendar"></div>
-            <p class="hint">Click a day to build each kid's lunch box. ✨ Fill empty days packs a suggested lunch for every kid who doesn't have one yet, on the days left this week (skipping days the school is closed). ✎ Box sets what can go in each part. 🏫 School menu shows what the school is serving each day. After school, 🍽 What they ate on the day marks each item ✓ ate it, ½ some or ✗ didn't eat; 📊 What they eat adds it up. School days only: Saturday and Sunday aren't shown.</p>
+            <p class="hint">Click a day to build each kid's lunch box. ✨ Fill empty days packs a suggested lunch for every kid who doesn't have one yet, on the days left this week (skipping days the school is closed). ✎ Box sets what can go in each part (the same for every kid). Past days shows one kid's lunches on the last school days, up to today. 🏫 School menu shows what the school is serving each day. After school, 🍽 What they ate on the day marks each item ✓ ate it, ½ some or ✗ didn't eat; 📊 What they eat adds it up. School days only: Saturday and Sunday aren't shown.</p>
 
             <!-- Day editor -->
             <dialog id="day-dialog">
@@ -131,11 +136,11 @@
                 </form>
             </dialog>
 
-            <!-- What goes in each part of each kid's box -->
+            <!-- What goes in each part of the box (the same for every kid) -->
             <dialog id="box-dialog">
                 <form id="box-form" method="dialog">
-                    <h2>Lunch boxes</h2>
-                    <p class="hint">Each kid has their own box. Write what can go in each part, one item per line. When you build a lunch, each part only offers that kid's items for it. Lunches already saved keep theirs.</p>
+                    <h2>Lunch box</h2>
+                    <p class="hint">One box for every kid. Write what can go in each part, one item per line. When you build a lunch, each part only offers its items. Lunches already saved keep theirs.</p>
                     <div id="box-items"></div>
                     <div class="dialog-actions">
                         <button type="button" class="btn" data-close>Cancel</button>

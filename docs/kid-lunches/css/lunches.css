@@ -182,6 +182,13 @@
 .dp .eaten-bar.mid > span { background: var(--orange); }
 .dp .eaten-bar.bad > span { background: var(--red); }
 
+/* Past days: one kid's lunches, so the kid's buttons take their color and each day leaves out the name. Blanks before
+   the first day keep each weekday in its column. */
+.dp .past-kid.active { background: var(--kid); border-color: var(--kid); color: #fff; z-index: 1; }
+.dp .past-count { display: flex; align-items: center; gap: 6px; font-size: .9rem; color: var(--muted); }
+.dp .past-count input { width: 4.5em; }
+.dp .cal-past .kid-lunch .kid { display: none; }
+
 .dp #no-kids { margin-bottom: 12px; }
 /* The day dialog puts the kids side by side (one under the other when the window is too narrow for that). */
 .dp #day-dialog { width: min(1240px, calc(100vw - 32px)); }
@@ -195,6 +202,7 @@
 
 @media (max-width: 760px) {
     .dp .cal-week { grid-template-columns: 1fr; } /* as in dinner.css, which the 5 columns above would override */
+    .dp .cal-past .day-blank { display: none; } /* one column: no weekday columns to line up */
     .dp .cal-week .kid-lunch, .dp .cal-week .school { width: 100%; }
     .dp .cal-week .box.mini { max-width: 280px; }
     .dp .cal-month .kid-lunch .kid { display: none; } /* the color says whose it is */

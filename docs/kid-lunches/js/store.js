@@ -1,5 +1,5 @@
-// Kid Lunches data: inputs/kid-lunches/lunches.json holds the kids, what may go in each part of each kid's lunch box, and
-// each day's lunches. lunches.csv is a spreadsheet copy (Date, Day, a column per kid) rewritten after every change. The kids'
+// Kid Lunches data: inputs/kid-lunches/lunches.json holds the kids, what may go in each part of the lunch box (one set of
+// lists for every kid), and each day's lunches. lunches.csv is a spreadsheet copy (Date, Day, a column per kid) rewritten after every change. The kids'
 // names live only in those files (inputs/ is kept out of git), not in this code.
 import * as fs from '../../shared/js/fs.js';
 import { parseCSV, toCSV } from '../../shared/js/csv.js';
@@ -19,7 +19,7 @@ export const COMPARTMENTS = [
     { id: 'yellow', name: 'Yellow', tray: true },
     { id: 'small', name: 'Small', tray: true },
 ];
-const STARTING_ITEMS = { circle: ['Yogurt', 'Apple sauce'] }; // only these go in the circle; a new kid starts with this
+const STARTING_ITEMS = { circle: ['Yogurt', 'Apple sauce'] }; // the box's lists before any are set: only these go in the circle
 
 /** How much of an item a kid ate, marked after school (lunch.ate). */
 export const EATEN = [
@@ -32,7 +32,7 @@ export const eatenInfo = id => EATEN.find(e => e.id === id);
 const FIXED = ['Date', 'Day'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-let db = null; // { version, kids: [names], items: { kid: { compartment: [names] } }, days: { date: { kid: lunch } } }
+let db = null; // { version, kids: [names], items: { compartment: [names] }, days: { date: { kid: lunch } } }
 
 export const data = () => db;
 
@@ -85,13 +85,14 @@ function cleanDb(input) {
         }
         if (Object.keys(day).length) days[date] = day;
     }
-    // Version 1 had one set of lists for both kids; each kid now starts from a copy of it.
-    const shared = COMPARTMENTS.some(c => Array.isArray(input.items?.[c.id])) ? input.items : null;
-    const items = Object.fromEntries(kids.map(kid => [kid, boxItems(shared || input.items?.[kid])]));
-    return { version: 2, kids, items, days };
+    // One set of lists for every kid (versions 1 and 3). Version 2 had a set per kid: they're merged, each kid's in turn.
+    const src = input.items || {};
+    const items = COMPARTMENTS.some(c => Array.isArray(src[c.id])) ? boxItems(src)
+        : boxItems(Object.fromEntries(COMPARTMENTS.map(c => [c.id, kids.flatMap(kid => src[kid]?.[c.id] || [])])));
+    return { version: 3, kids, items, days };
 }
 
-/** One kid's lists: { compartment: [names] }. */
+/** The box's lists: { compartment: [names] }. */
 const boxItems = src => Object.fromEntries(COMPARTMENTS.map(c => [c.id, uniqueNames(src?.[c.id])]));
 
 // ---------- loading and saving ----------
@@ -112,7 +113,7 @@ export async function load() {
         const d = parseDate(r.Date);
         if (d) days[localDate(d)] = Object.fromEntries(kids.map(kid => [kid, { note: r[kid] }]));
     }
-    db = cleanDb({ kids, items: STARTING_ITEMS, days }); // the starting lists, copied to each kid
+    db = cleanDb({ kids, items: STARTING_ITEMS, days });
     if (old !== null) await save();
 }
 
@@ -162,14 +163,12 @@ async function change(fn) {
 
 // ---------- changes (each one saves) ----------
 
-/** One day's lunches, { kid: lunch } (what they ate, `ate`, is kept for items still in the lunch); newItems { kid: { compartment: [names] } } typed while building them join that
- *  kid's lists. */
+/** One day's lunches, { kid: lunch } (what they ate, `ate`, is kept for items still in the lunch); newItems
+ *  { compartment: [names] } typed while building them join the box's lists. */
 export function setDay(date, lunches, newItems = {}) {
     if (!DATE_RE.test(date)) throw new Error('Bad date');
     return change(() => {
-        for (const kid of db.kids) {
-            for (const c of COMPARTMENTS) db.items[kid][c.id] = uniqueNames([...db.items[kid][c.id], ...(newItems[kid]?.[c.id] || [])]);
-        }
+        for (const c of COMPARTMENTS) db.items[c.id] = uniqueNames([...db.items[c.id], ...(newItems[c.id] || [])]);
         const day = {};
         for (const kid of db.kids) {
             const lunch = cleanLunch(lunches[kid]);
@@ -193,15 +192,15 @@ export function setEaten(date, ate) {
     });
 }
 
-/** What may go in each part of each kid's box: { kid: { compartment: [names] } }. Lunches already saved keep their items. */
+/** What may go in each part of the box: { compartment: [names] }. Lunches already saved keep their items. */
 export function setItems(items) {
     return change(() => {
-        for (const kid of db.kids) if (items[kid]) db.items[kid] = boxItems(items[kid]);
+        db.items = boxItems(items);
     });
 }
 
-/** The kids, in order: [{ from: current name or null for a new kid, name }]. Renaming keeps a kid's lunches and box;
- *  leaving a kid out removes them; a new kid's box starts with the starting lists. */
+/** The kids, in order: [{ from: current name or null for a new kid, name }]. Renaming keeps a kid's lunches; leaving a
+ *  kid out removes them. */
 export function setKids(list) {
     const names = list.map(k => clean(k.name, 40));
     if (names.some(n => !n)) throw new Error('Every kid needs a name');
@@ -214,7 +213,6 @@ export function setKids(list) {
             if (Object.keys(next).length) db.days[date] = next;
             else delete db.days[date];
         }
-        db.items = Object.fromEntries(list.map((k, i) => [names[i], k.from && db.items[k.from] ? db.items[k.from] : boxItems(STARTING_ITEMS)]));
         db.kids = names;
     });
 }

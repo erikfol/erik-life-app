@@ -1,6 +1,7 @@
-// Kid Lunches: a week/month calendar like the Dinner Planner's, with a lunch box for each kid on every day. Each part of
-// the box (store.COMPARTMENTS) only takes that kid's items for it, set in ✎ Box. Uses the same folder as Bills Etc (the
-// browser remembers it for the whole site); the data lives in inputs/kid-lunches/ (js/store.js).
+// Kid Lunches: a week/month calendar like the Dinner Planner's, with a lunch box for each kid on every day, and Past days:
+// one kid's lunches over the last school days. Each part of the box (store.COMPARTMENTS) only takes the items listed for
+// it in ✎ Box, one set of lists for every kid. Uses the same folder as Bills Etc (the browser remembers it for the whole
+// site); the data lives in inputs/kid-lunches/ (js/store.js).
 import * as fs from '../../shared/js/fs.js';
 import { esc, toast } from '../../shared/js/util.js';
 import { refreshStatus, askForFolder } from '../../shared/js/folder.js';
@@ -10,6 +11,8 @@ import * as school from './school.js';
 // School days only: weeks run Monday to Friday, and Saturday and Sunday aren't shown.
 const WEEK_START = 1;
 const SCHOOL_DAYS = 5;
+const PAST_DAYS = 10; // how many school days Past days shows to start
+const PAST_MAX = 200;
 
 const state = {
     kids: [],
@@ -17,6 +20,8 @@ const state = {
     days: {},
     view: 'week',
     cursor: new Date(),
+    pastKid: null, // whose lunches Past days shows (the first kid when not picked)
+    pastCount: PAST_DAYS,
 };
 
 // ---------- utilities ----------
@@ -38,6 +43,13 @@ const startOfWeek = d => addDays(d, -((d.getDay() - WEEK_START + 7) % 7));
 // On a Saturday or Sunday, the school week ahead.
 const schoolWeek = d => startOfWeek(d.getDay() === 0 || d.getDay() === 6 ? addDays(d, 2) : d);
 const schoolDays = start => Array.from({ length: SCHOOL_DAYS }, (_, i) => addDays(start, i));
+const isSchoolDay = d => (d.getDay() - WEEK_START + 7) % 7 < SCHOOL_DAYS;
+/** The last `n` school days up to today (at the weekend, up to Friday), oldest first. */
+function pastDays(n) {
+    const days = [];
+    for (let d = addDays(new Date(), 0); days.length < n; d = addDays(d, -1)) if (isSchoolDay(d)) days.push(d);
+    return days.reverse();
+}
 const todayKey = () => dateKey(new Date());
 const fmt = (d, opts) => d.toLocaleDateString(undefined, opts);
 const daysBetween = (a, b) => Math.round((parseKey(b) - parseKey(a)) / 86400000);
@@ -60,20 +72,43 @@ function reload() {
 
 // ---------- calendar ----------
 
+/** "Dec 7 – 11, 2026", "Nov 30 – Dec 4, 2026", "Dec 29, 2026 – Jan 9, 2027". */
+function rangeTitle(start, end) {
+    if (dateKey(start) === dateKey(end)) return fmt(end, { month: 'short', day: 'numeric', year: 'numeric' });
+    const sameYear = start.getFullYear() === end.getFullYear();
+    const sameMonth = sameYear && start.getMonth() === end.getMonth();
+    return `${fmt(start, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })} – `
+        + `${fmt(end, sameMonth ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}, ${end.getFullYear()}`;
+}
+
+const pastKid = () => (state.kids.includes(state.pastKid) ? state.pastKid : state.kids[0]);
+
 function renderCalendar() {
     const cal = $('#calendar');
     const today = todayKey();
     $$('.view-btn').forEach(b => b.classList.toggle('active', b.dataset.view === state.view));
     $$('.week-only').forEach(el => (el.hidden = state.view !== 'week'));
+    $$('.past-only').forEach(el => (el.hidden = state.view !== 'past'));
+    $('#cal-nav').hidden = state.view === 'past'; // Past days always ends today
     $('#no-kids').hidden = state.kids.length > 0;
 
     let days;
-    if (state.view === 'week') {
+    let kids = state.kids.map((kid, i) => ({ kid, i }));
+    let blanks = 0;
+    if (state.view === 'past') {
+        // One kid's lunches on the last school days, oldest first, each weekday in its own column as in Week.
+        const kid = pastKid();
+        kids = kids.filter(k => k.kid === kid);
+        $('#past-kids').innerHTML = state.kids.map((k, i) => `<button type="button" class="btn past-kid ${kidClass(i)}${k === kid ? ' active' : ''}"`
+            + ` data-past-kid="${i}" aria-pressed="${k === kid}">${esc(k)}</button>`).join('');
+        days = pastDays(state.pastCount);
+        blanks = (days[0].getDay() - WEEK_START + 7) % 7;
+        $('#cal-title').textContent = rangeTitle(days[0], days.at(-1));
+        cal.className = 'cal-week cal-past';
+    } else if (state.view === 'week') {
         const start = schoolWeek(state.cursor);
         days = schoolDays(start);
-        const end = days.at(-1);
-        const sameMonth = start.getMonth() === end.getMonth();
-        $('#cal-title').textContent = `${fmt(start, { month: 'short', day: 'numeric' })} – ${fmt(end, sameMonth ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}, ${end.getFullYear()}`;
+        $('#cal-title').textContent = rangeTitle(start, days.at(-1));
         cal.className = 'cal-week';
     } else {
         const first = new Date(state.cursor.getFullYear(), state.cursor.getMonth(), 1);
@@ -88,7 +123,7 @@ function renderCalendar() {
         ? days.slice(0, SCHOOL_DAYS).map(d => `<div class="cal-dow">${fmt(d, { weekday: 'short' })}</div>`).join('')
         : '';
 
-    cal.innerHTML = dowHeader + days.map(d => {
+    cal.innerHTML = dowHeader + '<div class="day-blank" aria-hidden="true"></div>'.repeat(blanks) + days.map(d => {
         const key = dateKey(d);
         const e = state.days[key] || {};
         const classes = ['day'];
@@ -96,11 +131,13 @@ function renderCalendar() {
         if (key < today) classes.push('past');
         if (state.view === 'month' && d.getMonth() !== state.cursor.getMonth()) classes.push('other-month');
 
-        const label = state.view === 'week' ? `${fmt(d, { weekday: 'short' })} ${d.getDate()}` : d.getDate();
+        const label = state.view === 'week' ? `${fmt(d, { weekday: 'short' })} ${d.getDate()}`
+            : state.view === 'past' ? fmt(d, { weekday: 'short', month: 'short', day: 'numeric' }) : d.getDate();
         const badge = key === today ? '<span class="badge">Today</span>' : '';
 
-        // Week: every kid, with a small lunch box once something's in it. Month: only the kids with a lunch, as text.
-        const body = state.kids.map((kid, i) => {
+        // Week (and Past days, for its one kid): every kid, with a small lunch box once something's in it. Month: only
+        // the kids with a lunch, as text.
+        const body = kids.map(({ kid, i }) => {
             const lunch = e[kid];
             const head = `<span class="kid-lunch ${kidClass(i)}"><span class="kid">${esc(kid)}</span>`;
             if (state.view === 'month') {
@@ -115,7 +152,7 @@ function renderCalendar() {
             return `${head}${box}${lunch.note ? `<span class="meal-note">${esc(lunch.note)}</span>` : ''}</span>`;
         }).join('');
         // From the day itself on, a way to mark what came back eaten.
-        const eaten = state.view === 'week' && key <= today && state.kids.some(kid => hasItems(e[kid]))
+        const eaten = state.view !== 'month' && key <= today && kids.some(({ kid }) => hasItems(e[kid]))
             ? `<button type="button" class="eaten-btn" data-eaten="${key}" title="Mark what they ate of their lunch">🍽 What they ate</button>` : '';
         return `<div role="button" tabindex="0" class="${classes.join(' ')}" data-date="${key}"><span class="date"><span>${label}</span>${badge}</span>${body}${schoolLunch(key)}${eaten}</div>`;
     }).join('');
@@ -172,13 +209,13 @@ function shiftCursor(dir) {
 const itemChip = (name, on, isNew = false) => `<button type="button" class="chip ${on ? 'active' : ''}${isSchoolLunch(name) ? ' school-pick' : ''}"`
     + ` data-item="${esc(name)}" aria-pressed="${on}"${isNew ? ' data-new' : ''}>${isSchoolLunch(name) ? '🏫 ' : ''}${esc(name)}</button>`;
 
-/** A kid's lunch box to build: each part offers that kid's items for it (plus any saved on this day that have since left
- *  the list) as chips to click on or off, and takes a new item typed below them. The main entree also offers School
- *  lunch first, unless the school is closed that day. */
-function buildBox(kid, lunch, date) {
+/** A kid's lunch box to build: each part offers the items listed for it in ✎ Box (plus any saved on this day that have
+ *  since left the list) as chips to click on or off, and takes a new item typed below them. The main entree also offers
+ *  School lunch first, unless the school is closed that day. */
+function buildBox(lunch, date) {
     lunch ||= {};
     return boxHtml(c => {
-        const list = state.items[kid][c.id];
+        const list = state.items[c.id];
         const picked = lunch[c.id] || [];
         let names = [...list, ...picked.filter(p => !list.some(n => store.sameName(n, p)))];
         if (c.id === 'main') {
@@ -204,18 +241,18 @@ function openDay(date) {
     $('#day-eaten').hidden = date > todayKey(); // what they ate, from the day itself on
     $('#kid-fields').innerHTML = state.kids.map((kid, i) => `<fieldset class="kid-field ${kidClass(i)}" data-kid="${i}">
             <legend>${esc(kid)}</legend>
-            ${buildBox(kid, e[kid], date)}
+            ${buildBox(e[kid], date)}
             <input class="kid-note" maxlength="200" aria-label="${esc(kid)}'s note" placeholder="Note (e.g. buying lunch, field trip)">
         </fieldset>`).join('');
     state.kids.forEach((kid, i) => { $(`.kid-field[data-kid="${i}"] .kid-note`, form).value = e[kid]?.note || ''; });
     $('#day-dialog').showModal();
 }
 
-/** The parts of a kid's box an item already belongs to: on that kid's list in ✎ Box, or typed in as new in this dialog. */
-function homesOf(field, name) {
-    const kid = state.kids[field.dataset.kid];
-    return store.COMPARTMENTS.filter(c => state.items[kid][c.id].some(n => store.sameName(n, name))
-        || $$(`[data-comp="${c.id}"] .chip[data-new]`, field).some(b => store.sameName(b.dataset.item, name)));
+/** The parts of the box an item already belongs to: on its list in ✎ Box, or typed in as new in this dialog (for any
+ *  kid). */
+function homesOf(name) {
+    return store.COMPARTMENTS.filter(c => state.items[c.id].some(n => store.sameName(n, name))
+        || $$(`#kid-fields [data-comp="${c.id}"] .chip[data-new]`).some(b => store.sameName(b.dataset.item, name)));
 }
 
 /** Put the item typed below a part into it. False (with a message) when it belongs in a different part. */
@@ -223,21 +260,19 @@ function addTyped(input) {
     const name = input.value.trim();
     if (!name) return true;
     const comp = input.closest('[data-comp]');
-    const field = input.closest('.kid-field');
     const existing = $$('.chip', comp).find(b => store.sameName(b.dataset.item, name));
     if (existing) {
         pickChip(existing, true);
     } else {
         const homes = isSchoolLunch(name) ? store.COMPARTMENTS.filter(c => c.id === 'main' && c.id !== comp.dataset.comp)
-            : homesOf(field, name).filter(c => c.id !== comp.dataset.comp);
+            : homesOf(name).filter(c => c.id !== comp.dataset.comp);
         if (homes.length) {
-            const kid = state.kids[field.dataset.kid];
-            const listed = state.items[kid][homes[0].id].find(n => store.sameName(n, name)) || name;
-            toast(`${listed} goes in the ${homes.map(c => c.name.toLowerCase()).join(' or the ')} of ${kid}'s box. To change that, use ✎ Box.`, 'bad');
+            const listed = state.items[homes[0].id].find(n => store.sameName(n, name)) || name;
+            toast(`${listed} goes in the ${homes.map(c => c.name.toLowerCase()).join(' or the ')} of the box. To change that, use ✎ Box.`, 'bad');
             input.select();
             return false;
         }
-        // A new item for this part of this kid's box.
+        // A new item for this part of the box (it joins the box's list when the day is saved).
         $('.comp-items', comp).insertAdjacentHTML('beforeend', itemChip(name, true, true));
     }
     input.value = '';
@@ -350,9 +385,9 @@ function suggestDay() {
                 byHand: active.some(b => !b.hasAttribute('data-suggested')),
                 schoolLunch: active.some(b => isSchoolLunch(b.dataset.item)), // only ever picked by hand, and it stays
                 previous: active.map(b => b.dataset.item),
-                // the kid's list in ✎ Box, plus anything typed in as new while this dialog is open
+                // the part's list in ✎ Box, plus anything typed in as new while this dialog is open
                 options: chips.filter(b => !isSchoolLunch(b.dataset.item)
-                    && (b.hasAttribute('data-new') || state.items[kid][c.id].some(n => store.sameName(n, b.dataset.item)))).map(b => b.dataset.item),
+                    && (b.hasAttribute('data-new') || state.items[c.id].some(n => store.sameName(n, b.dataset.item)))).map(b => b.dataset.item),
             };
         });
         let open = parts.filter(p => !p.byHand && p.options.length);
@@ -371,7 +406,7 @@ function suggestDay() {
  *  school menu says the school is closed). */
 async function fillWeek() {
     const today = todayKey();
-    const partsFor = kid => store.COMPARTMENTS.map(c => ({ id: c.id, options: state.items[kid][c.id].filter(n => !isSchoolLunch(n)) }));
+    const parts = store.COMPARTMENTS.map(c => ({ id: c.id, options: state.items[c.id].filter(n => !isSchoolLunch(n)) }));
     let count = 0;
     try {
         for (const d of schoolDays(schoolWeek(state.cursor))) {
@@ -381,7 +416,7 @@ async function fillWeek() {
             let packed = 0;
             for (const kid of state.kids) {
                 if (day[kid]) continue; // anything there already (even just a note) stays as it is
-                const picks = pickParts(kid, date, partsFor(kid));
+                const picks = pickParts(kid, date, parts);
                 if (!Object.keys(picks).length) continue;
                 day[kid] = Object.fromEntries(Object.entries(picks).map(([id, item]) => [id, [item]]));
                 packed++;
@@ -394,7 +429,7 @@ async function fillWeek() {
         reload();
     }
     if (count) toast(`Packed ${count} lunch${count > 1 ? 'es' : ''}`);
-    else toast(state.kids.some(kid => store.COMPARTMENTS.some(c => state.items[kid][c.id].length))
+    else toast(state.kids.length && store.COMPARTMENTS.some(c => state.items[c.id].length)
         ? 'Every day left this week already has a lunch for each kid'
         : 'Nothing to pack yet. Add the kids and what goes in each part (✎ Kids, ✎ Box).');
 }
@@ -411,10 +446,9 @@ async function saveDayForm() {
         const kid = state.kids[field.dataset.kid];
         const chips = (c, sel) => $$(`[data-comp="${c.id}"] .chip${sel}`, field).map(b => b.dataset.item);
         lunches[kid] = { note: $('.kid-note', field).value, ate: saved[kid]?.ate };
-        newItems[kid] = {};
         for (const c of store.COMPARTMENTS) {
             lunches[kid][c.id] = chips(c, '.active');
-            newItems[kid][c.id] = chips(c, '[data-new]');
+            (newItems[c.id] ||= []).push(...chips(c, '[data-new]'));
         }
     }
     await store.setDay(form.dataset.date, lunches, newItems);
@@ -544,28 +578,20 @@ function openEats() {
 
 // ---------- box dialog ----------
 
-/** Each kid's own box (they like different things), one item per line in each part. */
+/** The one box every kid's lunch is built in: what can go in each part, one item per line. */
 function openBox() {
-    if (!state.kids.length) return openKids();
-    $('#box-items').innerHTML = state.kids.map((kid, i) => `<fieldset class="kid-field ${kidClass(i)}" data-kid="${i}">
-            <legend>${esc(kid)}</legend>
-            ${boxHtml(c => `<label class="comp ${c.id}">
-                <span class="comp-name">${esc(c.name)}</span>
-                <textarea rows="${c.tray ? 4 : 3}" data-comp="${c.id}" aria-label="What goes in ${esc(kid)}'s ${esc(c.name.toLowerCase())}, one per line"></textarea>
-            </label>`)}
-        </fieldset>`).join('');
-    state.kids.forEach((kid, i) => {
-        for (const c of store.COMPARTMENTS) $(`#box-items [data-kid="${i}"] textarea[data-comp="${c.id}"]`).value = state.items[kid][c.id].join('\n');
-    });
+    $('#box-items').innerHTML = boxHtml(c => `<label class="comp ${c.id}">
+            <span class="comp-name">${esc(c.name)}</span>
+            <textarea rows="${Math.min(12, Math.max(c.tray ? 4 : 3, state.items[c.id].length + 1))}" data-comp="${c.id}"
+                aria-label="What goes in the ${esc(c.name.toLowerCase())}, one per line"></textarea>
+        </label>`);
+    for (const c of store.COMPARTMENTS) $(`#box-items textarea[data-comp="${c.id}"]`).value = state.items[c.id].join('\n');
     $('#box-dialog').showModal();
 }
 
 async function saveBox(ev) {
     ev.preventDefault();
-    await store.setItems(Object.fromEntries($$('#box-items .kid-field').map(f => [
-        state.kids[f.dataset.kid],
-        Object.fromEntries($$('textarea', f).map(t => [t.dataset.comp, t.value.split('\n')])),
-    ])));
+    await store.setItems(Object.fromEntries($$('#box-items textarea').map(t => [t.dataset.comp, t.value.split('\n')])));
     $('#box-dialog').close();
     reload();
 }
@@ -667,6 +693,20 @@ function wire() {
         try { localStorage.setItem('kid-lunches-view', state.view); } catch { /* storage blocked */ }
         renderCalendar();
     }));
+    $('#past-kids').onclick = ev => {
+        const b = ev.target.closest('[data-past-kid]');
+        if (!b) return;
+        state.pastKid = state.kids[b.dataset.pastKid];
+        try { localStorage.setItem('kid-lunches-past-kid', state.pastKid); } catch { /* storage blocked */ }
+        renderCalendar();
+    };
+    $('#past-count').oninput = ev => {
+        const n = Math.round(Number(ev.target.value));
+        if (!(n >= 1)) return; // still typing
+        state.pastCount = Math.min(n, PAST_MAX);
+        renderCalendar();
+    };
+    $('#past-count').onchange = ev => { ev.target.value = state.pastCount; }; // the number of days shown
     $('#calendar').onclick = ev => {
         const eaten = ev.target.closest('[data-eaten]');
         if (eaten) return openEaten(eaten.dataset.eaten);
@@ -747,7 +787,11 @@ async function start() {
         viewEl.innerHTML = `<div class="banner red"><strong>Something went wrong:</strong> ${esc(e.message)}</div>`;
         return;
     }
-    try { state.view = localStorage.getItem('kid-lunches-view') || 'week'; } catch { /* storage blocked */ }
+    try {
+        state.view = localStorage.getItem('kid-lunches-view') || 'week';
+        state.pastKid = localStorage.getItem('kid-lunches-past-kid');
+    } catch { /* storage blocked */ }
+    $('#past-count').value = state.pastCount;
     viewEl.innerHTML = '';
     $('#app').hidden = false;
     wire();
