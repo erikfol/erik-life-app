@@ -1,5 +1,5 @@
 // Kid Lunches: a week/month calendar like the Dinner Planner's, with a lunch box for each kid on every day, and Past days:
-// one kid's lunches over the last school days. Each part of the box (store.COMPARTMENTS) only takes the items listed for
+// one kid's lunches (or every kid's) over the last school days. Each part of the box (store.COMPARTMENTS) only takes the items listed for
 // it in ✎ Box, one set of lists for every kid. Uses the same folder as Bills Etc (the browser remembers it for the whole
 // site); the data lives in inputs/kid-lunches/ (js/store.js).
 import * as fs from '../../shared/js/fs.js';
@@ -20,7 +20,7 @@ const state = {
     days: {},
     view: 'week',
     cursor: new Date(),
-    pastKid: null, // whose lunches Past days shows (the first kid when not picked)
+    pastKid: null, // whose lunches Past days shows: a kid, ALL_KIDS, or the first kid when not picked
     pastCount: PAST_DAYS,
 };
 
@@ -81,7 +81,8 @@ function rangeTitle(start, end) {
         + `${fmt(end, sameMonth ? { day: 'numeric' } : { month: 'short', day: 'numeric' })}, ${end.getFullYear()}`;
 }
 
-const pastKid = () => (state.kids.includes(state.pastKid) ? state.pastKid : state.kids[0]);
+const ALL_KIDS = '*'; // Past days showing every kid's lunches
+const pastKid = () => ((state.pastKid === ALL_KIDS && state.kids.length > 1) || state.kids.includes(state.pastKid) ? state.pastKid : state.kids[0]);
 
 function renderCalendar() {
     const cal = $('#calendar');
@@ -96,15 +97,18 @@ function renderCalendar() {
     let kids = state.kids.map((kid, i) => ({ kid, i }));
     let blanks = 0;
     if (state.view === 'past') {
-        // One kid's lunches on the last school days, oldest first, each weekday in its own column as in Week.
+        // One kid's lunches (or every kid's) on the last school days, oldest first, each weekday in its own column as in
+        // Week.
         const kid = pastKid();
-        kids = kids.filter(k => k.kid === kid);
-        $('#past-kids').innerHTML = state.kids.map((k, i) => `<button type="button" class="btn past-kid ${kidClass(i)}${k === kid ? ' active' : ''}"`
-            + ` data-past-kid="${i}" aria-pressed="${k === kid}">${esc(k)}</button>`).join('');
+        const all = kid === ALL_KIDS;
+        if (!all) kids = kids.filter(k => k.kid === kid);
+        const kidBtn = (cls, id, label, on) => `<button type="button" class="btn past-kid ${cls}${on ? ' active' : ''}" data-past-kid="${id}" aria-pressed="${on}">${label}</button>`;
+        $('#past-kids').innerHTML = state.kids.map((k, i) => kidBtn(kidClass(i), i, esc(k), k === kid)).join('')
+            + (state.kids.length > 1 ? kidBtn('all', 'all', state.kids.length === 2 ? 'Both' : 'All', all) : '');
         days = pastDays(state.pastCount);
         blanks = (days[0].getDay() - WEEK_START + 7) % 7;
         $('#cal-title').textContent = rangeTitle(days[0], days.at(-1));
-        cal.className = 'cal-week cal-past';
+        cal.className = `cal-week cal-past${all ? '' : ' one-kid'}`;
     } else if (state.view === 'week') {
         const start = schoolWeek(state.cursor);
         days = schoolDays(start);
@@ -135,8 +139,8 @@ function renderCalendar() {
             : state.view === 'past' ? fmt(d, { weekday: 'short', month: 'short', day: 'numeric' }) : d.getDate();
         const badge = key === today ? '<span class="badge">Today</span>' : '';
 
-        // Week (and Past days, for its one kid): every kid, with a small lunch box once something's in it. Month: only
-        // the kids with a lunch, as text.
+        // Week (and Past days, for its kid or every kid): each kid, with a small lunch box once something's in it.
+        // Month: only the kids with a lunch, as text.
         const body = kids.map(({ kid, i }) => {
             const lunch = e[kid];
             const head = `<span class="kid-lunch ${kidClass(i)}"><span class="kid">${esc(kid)}</span>`;
@@ -696,7 +700,7 @@ function wire() {
     $('#past-kids').onclick = ev => {
         const b = ev.target.closest('[data-past-kid]');
         if (!b) return;
-        state.pastKid = state.kids[b.dataset.pastKid];
+        state.pastKid = b.dataset.pastKid === 'all' ? ALL_KIDS : state.kids[b.dataset.pastKid];
         try { localStorage.setItem('kid-lunches-past-kid', state.pastKid); } catch { /* storage blocked */ }
         renderCalendar();
     };

@@ -182,12 +182,13 @@
 .dp .eaten-bar.mid > span { background: var(--orange); }
 .dp .eaten-bar.bad > span { background: var(--red); }
 
-/* Past days: one kid's lunches, so the kid's buttons take their color and each day leaves out the name. Blanks before
-   the first day keep each weekday in its column. */
+/* Past days: one kid's lunches (each day then leaves out the name) or every kid's; the kid's button takes their color.
+   Blanks before the first day keep each weekday in its column. */
+.dp .past-kid.all { --kid: var(--navy-2); }
 .dp .past-kid.active { background: var(--kid); border-color: var(--kid); color: #fff; z-index: 1; }
 .dp .past-count { display: flex; align-items: center; gap: 6px; font-size: .9rem; color: var(--muted); }
 .dp .past-count input { width: 4.5em; }
-.dp .cal-past .kid-lunch .kid { display: none; }
+.dp .cal-past.one-kid .kid-lunch .kid { display: none; }
 
 .dp #no-kids { margin-bottom: 12px; }
 /* The day dialog puts the kids side by side (one under the other when the window is too narrow for that). */

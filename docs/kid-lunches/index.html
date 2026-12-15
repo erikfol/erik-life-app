@@ -14,7 +14,7 @@
     <link rel="stylesheet" href="css/lunches.css">
     <!-- app-version:start (written by tools/stamp_version.py) -->
     <script type="module">
-        const VERSION = "20261215132704";
+        const VERSION = "20261215133950";
         const FILES = ["css/lunches.css", "js/app.js", "js/school.js", "js/store.js", "../dinner-planner/css/dinner.css", "../shared/css/app.css", "../shared/css/base.css", "../shared/css/records.css", "../shared/js/csv.js", "../shared/js/dates.js", "../shared/js/dropbox.js", "../shared/js/fileguard.js", "../shared/js/folder.js", "../shared/js/fs.js", "../shared/js/util.js"];
         // After an update, fetch every file fresh once so new pages never run with old cached code.
         try {
@@ -54,7 +54,7 @@
                 <div class="btn-group">
                     <button class="btn view-btn active" data-view="week">Week</button>
                     <button class="btn view-btn" data-view="month">Month</button>
-                    <button class="btn view-btn" data-view="past" title="One kid's lunches on the last school days">Past days</button>
+                    <button class="btn view-btn" data-view="past" title="Lunches on the last school days, for one kid or both">Past days</button>
                 </div>
                 <button class="btn" id="open-eats" title="What each kid eats and leaves, from what you've marked">📊 What they eat</button>
                 <button class="btn" id="open-school">🏫 School menu</button>
@@ -70,7 +70,7 @@
             </div>
             <div id="no-kids" class="banner" hidden>No kids yet. <button class="link" data-open-kids>Add them</button> and each one gets a lunch box on every day.</div>
             <div id="calendar"></div>
-            <p class="hint">Click a day to build each kid's lunch box. ✨ Fill empty days packs a suggested lunch for every kid who doesn't have one yet, on the days left this week (skipping days the school is closed). ✎ Box sets what can go in each part (the same for every kid). Past days shows one kid's lunches on the last school days, up to today. 🏫 School menu shows what the school is serving each day. After school, 🍽 What they ate on the day marks each item ✓ ate it, ½ some or ✗ didn't eat; 📊 What they eat adds it up. School days only: Saturday and Sunday aren't shown.</p>
+            <p class="hint">Click a day to build each kid's lunch box. ✨ Fill empty days packs a suggested lunch for every kid who doesn't have one yet, on the days left this week (skipping days the school is closed). ✎ Box sets what can go in each part (the same for every kid). Past days shows the lunches on the last school days, up to today, for one kid or both. 🏫 School menu shows what the school is serving each day. After school, 🍽 What they ate on the day marks each item ✓ ate it, ½ some or ✗ didn't eat; 📊 What they eat adds it up. School days only: Saturday and Sunday aren't shown.</p>
 
             <!-- Day editor -->
             <dialog id="day-dialog">
