@@ -1,34 +1,49 @@
-// Lists (#lists): the kids, the sizes (smallest first: "next size" is the one after), the types of clothing (with how
-// many of each a kid should have in a size) and the places they're kept. Each box has its own ✎ Edit: rename, add,
-// remove, ↑ ↓ reorder. A rename changes the clothes lines that use it; something still in use can't be removed.
+// Lists (#lists): the kids, the clothing sizes and shoe sizes (smallest first: "next size" is the one after), the types
+// of clothing and of shoes (with how many of each a kid should have in a size, and notes) and the places they're kept
+// (shared). Each box has its own ✎ Edit: rename, add, remove, ↑ ↓ reorder. A rename changes the lines that use it
+// (clothes.csv or shoes.csv; a location both); something still in use can't be removed.
 import { esc, toast } from '../../../shared/js/util.js';
 import { moveButtons, moveItem } from '../../../shared/js/infobox.js';
-import { SETTINGS_PATH, loadSettings, saveSettings, loadClothes, saveClothes, piecesOf } from '../clothes.js';
+import { KINDS, SETTINGS_PATH, loadSettings, saveSettings, loadLines, saveLines, piecesOf } from '../clothes.js';
 
 const boxes = []; // { hasUnsavedEdits } of each box
 export const hasUnsavedEdits = () => boxes.some(b => b.hasUnsavedEdits());
 export const forget = () => { boxes.length = 0; };
 
-// Each list: how its items read from and go back into the settings, their fields, and the clothes column a rename changes.
+// Each list: how its items read from and go back into the settings, their fields, the column a rename changes and in
+// which kinds' lines (kinds), and for a sizes list the kids' sizes it changes (kid).
 const LISTS = [
     { key: 'kids', title: 'Kids', noun: 'kid', column: null,
         hint: 'Pick the sizes each kid wears now on the What we have page.',
         fields: [{ k: 'name', label: 'Name' }],
-        show: items => items.map(k => `<span class="list-chip"><strong>${esc(k.name)}</strong> ${k.sizes.length ? `wears ${esc(k.sizes.join(', '))}` : '<span class="muted">no size set</span>'}</span>`).join('') },
-    { key: 'sizes', title: 'Sizes', noun: 'size', column: 'Size',
+        show: items => items.map(k => `<span class="list-chip"><strong>${esc(k.name)}</strong> ${k.sizes.length ? `wears ${esc(k.sizes.join(', '))}` : '<span class="muted">no size set</span>'}${
+            k.shoeSizes.length ? ` · shoes ${esc(k.shoeSizes.join(', '))}` : ''}</span>`).join('') },
+    { key: 'sizes', title: 'Clothing sizes', noun: 'size', column: 'Size', kinds: ['clothes'], kid: 'sizes',
         hint: 'Smallest first: a kid’s next size is the one after the biggest size they wear now.',
         fields: [{ k: 'name', label: 'Size' }],
         show: items => items.map(z => `<span class="list-chip">${esc(z.name)}</span>`).join('<span class="arrow">→</span>') },
-    { key: 'types', title: 'Types of clothing', noun: 'type', column: 'Type',
+    { key: 'types', title: 'Types of clothing', noun: 'type', column: 'Type', kinds: ['clothes'],
         hint: 'Want = how many of that type a kid should have in one size (e.g. Pants 7 = seven pairs of pants in each size). What we have marks a type short when a kid’s size now or next has fewer than that. 0 or blank: never marked short.',
         fields: [{ k: 'name', label: 'Type' }, { k: 'want', label: 'Want', kind: 'number' }, { k: 'notes', label: 'Notes', kind: 'note' }],
-        show: items => `<div class="table-wrap"><table class="type-list"><thead><tr><th>Type</th><th class="num">Want</th><th>Notes</th></tr></thead>
-            <tbody>${items.map(t => `<tr><th>${esc(t.name)}</th><td class="num">${t.want || '<span class="faint">—</span>'}</td><td class="type-notes">${esc(t.notes || '')}</td></tr>`).join('')}</tbody></table></div>` },
-    { key: 'locations', title: 'Locations', noun: 'location', column: 'Location',
+        show: items => typeTable(items) },
+    { key: 'shoeSizes', title: 'Shoe sizes', noun: 'shoe size', column: 'Size', kinds: ['shoes'], kid: 'shoeSizes',
+        hint: 'Smallest first (C = little kids’, Y = big kids’): a kid’s next shoe size is the one after the biggest they wear now.',
+        fields: [{ k: 'name', label: 'Size' }],
+        show: items => items.map(z => `<span class="list-chip">${esc(z.name)}</span>`).join('<span class="arrow">→</span>') },
+    { key: 'shoeTypes', title: 'Types of shoes', noun: 'type', column: 'Type', kinds: ['shoes'],
+        hint: 'Want = how many pairs of that type a kid should have in one shoe size. 0 or blank: never marked short.',
+        fields: [{ k: 'name', label: 'Type' }, { k: 'want', label: 'Want', kind: 'number' }, { k: 'notes', label: 'Notes', kind: 'note' }],
+        show: items => typeTable(items) },
+    { key: 'locations', title: 'Locations', noun: 'location', column: 'Location', kinds: ['clothes', 'shoes'],
+        hint: 'Shared by clothes and shoes.',
         fields: [{ k: 'name', label: 'Location' }],
         get: s => s.locations.map(name => ({ name })), put: (s, items) => { s.locations = items.map(i => i.name); },
         show: items => items.map(l => `<span class="list-chip">${esc(l.name)}</span>`).join('') },
 ];
+function typeTable(items) {
+    return `<div class="table-wrap"><table class="type-list"><thead><tr><th>Type</th><th class="num">Want</th><th>Notes</th></tr></thead>
+        <tbody>${items.map(t => `<tr><th>${esc(t.name)}</th><td class="num">${t.want || '<span class="faint">—</span>'}</td><td class="type-notes">${esc(t.notes || '')}</td></tr>`).join('')}</tbody></table></div>`;
+}
 const itemsOf = (list, s) => (list.get ? list.get(s) : s[list.key]);
 const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 
@@ -100,13 +115,13 @@ function listBox(el, list, settings, redraw) {
                 if (was !== r.name) renames.set(was, r.name);
             }
             const removed = before.map(x => x.name).filter(n => !kept.has(n));
-            let clothes = null;
-            if (list.column) {
-                clothes = await loadClothes();
-                const inUse = removed.map(n => [n, clothes.filter(c => (c[list.column] || '').trim() === n).reduce((t, c) => t + piecesOf(c), 0)]).filter(([, n]) => n);
-                if (inUse.length) {
-                    return toast(`Can't remove ${inUse.map(([n, k]) => `“${n}” (${k} piece${k === 1 ? '' : 's'})`).join(', ')}: change those clothes on the Clothes page first${list.key === 'sizes' ? ', or sell the size on Selling' : ''}.`, 'bad');
-                }
+            // The lines of each kind the list is used in (clothes.csv, shoes.csv).
+            const lines = {};
+            for (const kind of list.kinds || []) lines[kind] = await loadLines(kind);
+            const inUse = removed.map(n => [n, Object.values(lines).flat().filter(c => (c[list.column] || '').trim() === n).reduce((t, c) => t + piecesOf(c), 0)]).filter(([, n]) => n);
+            if (inUse.length) {
+                const where = (list.kinds || []).map(k => KINDS[k].title).join(' or ');
+                return toast(`Can't remove ${inUse.map(([n, k]) => `“${n}” (${k} in use)`).join(', ')}: change those on the ${where} page first${list.kid ? ', or sell the size on Selling' : ''}.`, 'bad');
             }
             // The new list, keeping what the box doesn't show (a size's selling status).
             const items = typed.map(r => {
@@ -114,14 +129,15 @@ function listBox(el, list, settings, redraw) {
                 return { ...old, ...Object.fromEntries(list.fields.map(f => [f.k, f.kind === 'number' ? Number(r[f.k]) || 0 : r[f.k]])) };
             });
             if (list.put) list.put(s, items); else s[list.key] = items;
-            if (list.key === 'sizes') s.kids.forEach(k => { k.sizes = k.sizes.filter(z => !removed.includes(z)).map(z => renames.get(z) ?? z); });
-            if (clothes && renames.size) {
+            if (list.kid) s.kids.forEach(k => { k[list.kid] = k[list.kid].filter(z => !removed.includes(z)).map(z => renames.get(z) ?? z); });
+            for (const [kind, rows] of Object.entries(lines)) {
+                if (!renames.size) break;
                 let changed = 0;
-                for (const c of clothes) {
+                for (const c of rows) {
                     const v = (c[list.column] || '').trim();
                     if (renames.has(v)) { c[list.column] = renames.get(v); changed++; }
                 }
-                if (changed) await saveClothes(clothes);
+                if (changed) await saveLines(kind, rows);
             }
             draft = null;
             await saveSettings(s);

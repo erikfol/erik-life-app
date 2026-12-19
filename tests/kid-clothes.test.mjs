@@ -18,7 +18,7 @@ const rows = [
 ];
 
 test('settings of any shape come out the same', () => {
-    assert.deepEqual(settings.kids, [{ name: 'A', sizes: ['7'] }, { name: 'B', sizes: ['8', '7'] }]);
+    assert.deepEqual(settings.kids, [{ name: 'A', sizes: ['7'], shoeSizes: [] }, { name: 'B', sizes: ['8', '7'], shoeSizes: [] }]);
     assert.deepEqual(settings.sizes, [{ name: '6', status: 'Keeping' }, { name: '7', status: 'To sell' }, { name: '8', status: 'Keeping' }]);
     assert.deepEqual(settings.types, [{ name: 'Pants', want: 3, notes: '' }, { name: 'Shorts', want: 2, notes: 'summer' }, { name: 'Hats', want: 0, notes: '' }]);
     assert.deepEqual(settings.locations, ['Dresser', 'Attic']);
@@ -98,4 +98,15 @@ test('lines for the same thing in the same place are combined, unless their note
     assert.deepEqual([show(c.rows), c.combined], [['3/Dresser/plain white', '3/Dresser/with logos'], 1]);
     c = combineClothes([line('2'), line('3', '', 'Attic')]); // different places
     assert.equal(c.combined, 0);
+});
+
+test('shoes: a file from before them gets starting shoe lists; forKind gives their view', async () => {
+    const { forKind, kidNext } = await import('../docs/kid-clothes/js/clothes.js');
+    assert.ok(settings.shoeSizes.length && settings.shoeTypes.length);
+    const s = cleanSettings({ kids: [{ name: 'A', sizes: ['7'], shoeSizes: ['13C'] }], sizes: ['7', '8'], shoeSizes: ['12C', '13C', '1Y'], shoeTypes: [['Boots', 1]] });
+    const shoes = forKind(s, 'shoes');
+    assert.deepEqual(shoes.sizes.map(z => z.name), ['12C', '13C', '1Y']);
+    assert.deepEqual(shoes.types, [{ name: 'Boots', want: 1, notes: '' }]);
+    assert.equal(kidNext(shoes, shoes.kids[0]), '1Y');
+    assert.equal(kidNext(forKind(s, 'clothes'), s.kids[0]), '8');
 });

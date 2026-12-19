@@ -1,8 +1,12 @@
 // Kid Clothes data, all in inputs/kid-clothes/ (kept out of git, so the kids' names live only there):
-//   settings.json  the lists: kids (with the sizes each wears now: one, or two when between sizes), sizes (smallest first, each with its selling status),
-//                  types of clothing (with how many of each a kid should have in a size) and locations
+//   settings.json  the lists: kids (with the clothing and shoe sizes each wears now: one, or more when between sizes),
+//                  clothing sizes and shoe sizes (smallest first, each with its selling status), types of clothing and
+//                  of shoes (with how many of each a kid should have in a size, and notes) and locations (shared)
 //   clothes.csv    what we have: one line per type of clothing in a size and a place (7 · Shorts · 4 · Attic)
+//   shoes.csv      the same for shoes (13C · Sneakers · 1 · Closet)
 //   sold.csv       the sizes that were sold, and what was in them
+// Clothes and shoes are two kinds with their own sizes and types; forKind() gives a kind's view of the settings, which
+// every counting function below takes.
 import * as fs from '../../shared/js/fs.js';
 import { tableRows, tableCSV } from '../../shared/js/csv.js';
 import { readTracked, writeTracked } from '../../shared/js/fileguard.js';
@@ -10,6 +14,7 @@ import { readTracked, writeTracked } from '../../shared/js/fileguard.js';
 export const DIR = 'inputs/kid-clothes';
 export const SETTINGS_PATH = `${DIR}/settings.json`;
 export const CLOTHES_PATH = `${DIR}/clothes.csv`;
+export const SHOES_PATH = `${DIR}/shoes.csv`;
 export const SOLD_PATH = `${DIR}/sold.csv`;
 
 /** A size's selling status: the Selling page sets it; Sold takes the size away. */
@@ -22,19 +27,44 @@ const STARTING = {
     types: [['Pants', 7], ['Shorts', 7], ['T-shirts', 10], ['Long shirts', 7], ['Sweatshirts', 3], ['Pajamas', 5],
         ['Underwear', 10], ['Socks', 10], ['Jackets', 1], ['Swimsuits', 2]],
     locations: ['Dresser', 'Closet', 'Attic'],
+    // Shoes: C = little kids' sizes, Y = big kids' (youth)
+    shoeSizes: ['8C', '9C', '10C', '11C', '12C', '13C', '1Y', '2Y', '3Y', '4Y', '5Y', '6Y'],
+    shoeTypes: [['Sneakers', 2], ['Winter boots', 1], ['Rain boots', 1], ['Sandals', 1], ['Water shoes', 1], ['Slippers', 1],
+        ['Dress shoes', 0], ['Cleats', 0]],
 };
 
-/** Any shape of settings (an older or hand-edited file) → { kids: [{ name, sizes: [size] }], sizes: [{ name, status }], types: [{ name, want, notes }], locations: [name] }. */
+/** The two kinds: where each keeps its lines, and its sizes, types and each kid's sizes in the settings. */
+export const KINDS = {
+    clothes: { id: 'clothes', title: 'Clothes', path: CLOTHES_PATH, sizes: 'sizes', types: 'types', kid: 'sizes', piece: 'piece', what: 'clothes' },
+    shoes: { id: 'shoes', title: 'Shoes', path: SHOES_PATH, sizes: 'shoeSizes', types: 'shoeTypes', kid: 'shoeSizes', piece: 'pair', what: 'shoes' },
+};
+
+/** The settings as one kind sees them: its sizes, types and each kid's sizes in that kind (the kids are copies). */
+export function forKind(settings, kind) {
+    const K = KINDS[kind];
+    return { ...settings, sizes: settings[K.sizes], types: settings[K.types], kids: settings.kids.map(k => ({ ...k, sizes: k[K.kid] })) };
+}
+
+/**
+ * Any shape of settings (an older or hand-edited file) → { kids: [{ name, sizes: [size], shoeSizes: [size] }],
+ * sizes / shoeSizes: [{ name, status }], types / shoeTypes: [{ name, want, notes }], locations: [name] }. A file from
+ * before shoes gets the starting shoe sizes and types.
+ */
 export function cleanSettings(s = {}) {
     const text = v => String(v ?? '').trim();
+    const sizeList = list => [...new Set((Array.isArray(list) ? list : []).map(text).filter(Boolean))];
+    const size = z => ({ name: text(z.name), status: STATUSES.includes(z.status) ? z.status : STATUSES[0] });
+    const type = t => ({ name: text(t.name), want: wantOf(t.want), notes: text(t.notes) }); // notes: what the type means
     const named = (list, fn) => (Array.isArray(list) ? list : []).map(x => fn(typeof x === 'string' ? { name: x } : (Array.isArray(x) ? { name: x[0], want: x[1] } : x || {})))
         .filter(x => x.name);
     return {
         // sizes: the ones the kid wears now (a file from before several were allowed has one, as size)
-        kids: named(s.kids, k => ({ name: text(k.name), sizes: [...new Set((Array.isArray(k.sizes) ? k.sizes : [k.size]).map(text).filter(Boolean))] })),
-        sizes: named(s.sizes, z => ({ name: text(z.name), status: STATUSES.includes(z.status) ? z.status : STATUSES[0] })),
-        types: named(s.types, t => ({ name: text(t.name), want: wantOf(t.want), notes: text(t.notes) })), // notes: what the type means
+        kids: named(s.kids, k => ({ name: text(k.name), sizes: sizeList(Array.isArray(k.sizes) ? k.sizes : [k.size]), shoeSizes: sizeList(k.shoeSizes) })),
+        sizes: named(s.sizes, size),
+        types: named(s.types, type),
         locations: named(s.locations, l => ({ name: text(l.name) })).map(l => l.name),
+        shoeSizes: named(s.shoeSizes ?? STARTING.shoeSizes, size),
+        shoeTypes: named(s.shoeTypes ?? STARTING.shoeTypes, type),
     };
 }
 const wantOf = v => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? n : 0; };
@@ -57,14 +87,17 @@ export const CLOTHES_COLUMNS = [
     { name: 'Notes', kind: 'text' },
 ];
 
-export async function loadClothes(track = true) {
-    const text = track ? await readTracked(CLOTHES_PATH) : await fs.readText(CLOTHES_PATH);
+/** A kind's lines (clothes.csv or shoes.csv; the same columns). */
+export async function loadLines(kind, track = true) {
+    const path = KINDS[kind].path;
+    const text = track ? await readTracked(path) : await fs.readText(path);
     return text === null ? [] : tableRows(text, CLOTHES_COLUMNS.map(c => c.name));
 }
 
-export async function saveClothes(rows) {
-    await writeTracked(CLOTHES_PATH, tableCSV(CLOTHES_COLUMNS.map(c => c.name), rows));
+export async function saveLines(kind, rows) {
+    await writeTracked(KINDS[kind].path, tableCSV(CLOTHES_COLUMNS.map(c => c.name), rows));
 }
+
 
 export const SOLD_COLUMNS = [
     { name: 'Date', kind: 'date' },
@@ -224,11 +257,11 @@ export function locationsShown(settings, counts) {
     return [...settings.locations, ...[...used].filter(l => l && !settings.locations.includes(l)), ...(used.has('') ? [''] : [])];
 }
 
-/** '4 Pants, 2 Shorts (Attic 5, Dresser 1)': what a size's lines add up to, for the sold record. */
-export function sizeSummary(settings, counts, size) {
+/** '6 pieces: 4 Pants, 2 Shorts (Attic 5, Dresser 1)': what a size's lines add up to, for the sold record. */
+export function sizeSummary(settings, counts, size, pieces = 'pieces') {
     const s = counts.size[size];
     if (!s) return 'nothing listed';
     const types = typesShown(settings, counts).filter(t => s.type[t]?.n).map(t => `${s.type[t].n} ${t || '(no type)'}`);
     const where = Object.entries(s.where).map(([l, n]) => `${l || 'no location'} ${n}`);
-    return `${s.total} pieces: ${types.join(', ')}${where.length ? ` (${where.join(', ')})` : ''}`;
+    return `${s.total} ${pieces}: ${types.join(', ')}${where.length ? ` (${where.join(', ')})` : ''}`;
 }

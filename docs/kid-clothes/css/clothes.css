@@ -11,6 +11,8 @@
 .size-pick { padding: 3px 10px; border-radius: 14px; font-size: 0.95em; }
 .size-pick.on { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
 .size-pick.on:hover { background: #3a7fc8; }
+/* A kid's card has a part for clothes and one for shoes */
+.kid-kind + .kid-kind { border-top: 2px solid var(--line-strong); margin-top: 12px; padding-top: 10px; }
 .kid-size { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
 .kid-size h4 { font-size: 0.95em; margin-bottom: 6px; }
 .size-tag { display: inline-block; background: var(--head); border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 8px; }
@@ -21,8 +23,8 @@
 .enough { color: var(--green); font-size: 0.9em; }
 
 /* Clothes: every other size shaded, so each size reads as a group */
-#clothes tr.size-band td, #clothes tr.size-band td:first-child { background: #f3f6fc; }
-#clothes tr.size-band:hover td { background: var(--hover); }
+.lines-table tr.size-band td, .lines-table tr.size-band td:first-child { background: #f3f6fc; }
+.lines-table tr.size-band:hover td { background: var(--hover); }
 
 /* Every size / Where it is: types (or sizes) down, sizes (or places) across */
 table.size-grid { width: auto; }

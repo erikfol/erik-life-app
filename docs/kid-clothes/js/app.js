@@ -1,5 +1,5 @@
-// Kid Clothes: What we have (#have), Clothes (#clothes: every line, editable), Selling (#selling) and Lists (#lists:
-// kids, sizes, types, locations). Uses the same folder as Bills Etc (the browser remembers it for the whole site); the
+// Kid Clothes: What we have (#have), Clothes (#clothes) and Shoes (#shoes: every line, editable), Selling (#selling)
+// and Lists (#lists: kids, sizes, types, locations). Uses the same folder as Bills Etc (the browser remembers it for the whole site); the
 // data lives in inputs/kid-clothes/.
 import { startSection, markActive } from '../../shared/js/section.js';
 import { renderHave } from './views/have.js';
@@ -16,10 +16,10 @@ startSection({
     forget: () => pages.forEach(p => p.forget()),
     async draw(hash, at) {
         const name = hash.slice(1);
-        const page = ['clothes', 'selling', 'lists'].includes(name) ? name : 'have';
+        const page = ['clothes', 'shoes', 'selling', 'lists'].includes(name) ? name : 'have';
         at.show('#' + page);
         markActive('#' + page);
-        if (page === 'clothes') await clothes.renderClothes(viewEl);
+        if (page === 'clothes' || page === 'shoes') await clothes.renderLines(viewEl, page);
         else if (page === 'selling') await selling.renderSelling(viewEl);
         else if (page === 'lists') await lists.renderLists(viewEl);
         else await renderHave(viewEl);
