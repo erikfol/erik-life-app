@@ -7,7 +7,7 @@ import { cleanSettings, countUp, nextSize, kidNext, kidSizes, shortOf, piecesOf,
 const settings = cleanSettings({
     kids: [{ name: 'A', size: '7' }, { name: 'B', sizes: ['8', '7', ''] }], // A: a file from before several sizes
     sizes: ['6', { name: '7', status: 'To sell' }, '8'],
-    types: [['Pants', 3], ['Shorts', 2], { name: 'Hats' }],
+    types: [['Pants', 3], { name: 'Shorts', want: 2, notes: ' summer ' }, { name: 'Hats' }],
     locations: ['Dresser', 'Attic'],
 });
 const rows = [
@@ -20,7 +20,7 @@ const rows = [
 test('settings of any shape come out the same', () => {
     assert.deepEqual(settings.kids, [{ name: 'A', sizes: ['7'] }, { name: 'B', sizes: ['8', '7'] }]);
     assert.deepEqual(settings.sizes, [{ name: '6', status: 'Keeping' }, { name: '7', status: 'To sell' }, { name: '8', status: 'Keeping' }]);
-    assert.deepEqual(settings.types, [{ name: 'Pants', want: 3 }, { name: 'Shorts', want: 2 }, { name: 'Hats', want: 0 }]);
+    assert.deepEqual(settings.types, [{ name: 'Pants', want: 3, notes: '' }, { name: 'Shorts', want: 2, notes: 'summer' }, { name: 'Hats', want: 0, notes: '' }]);
     assert.deepEqual(settings.locations, ['Dresser', 'Attic']);
 });
 
