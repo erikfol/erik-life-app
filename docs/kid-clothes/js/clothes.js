@@ -24,7 +24,7 @@ const STARTING = {
     locations: ['Dresser', 'Closet', 'Attic'],
 };
 
-/** Any shape of settings (an older or hand-edited file) → { kids: [{ name, sizes: [size] }], sizes: [{ name, status }], types: [{ name, want }], locations: [name] }. */
+/** Any shape of settings (an older or hand-edited file) → { kids: [{ name, sizes: [size] }], sizes: [{ name, status }], types: [{ name, want, notes }], locations: [name] }. */
 export function cleanSettings(s = {}) {
     const text = v => String(v ?? '').trim();
     const named = (list, fn) => (Array.isArray(list) ? list : []).map(x => fn(typeof x === 'string' ? { name: x } : (Array.isArray(x) ? { name: x[0], want: x[1] } : x || {})))
@@ -33,7 +33,7 @@ export function cleanSettings(s = {}) {
         // sizes: the ones the kid wears now (a file from before several were allowed has one, as size)
         kids: named(s.kids, k => ({ name: text(k.name), sizes: [...new Set((Array.isArray(k.sizes) ? k.sizes : [k.size]).map(text).filter(Boolean))] })),
         sizes: named(s.sizes, z => ({ name: text(z.name), status: STATUSES.includes(z.status) ? z.status : STATUSES[0] })),
-        types: named(s.types, t => ({ name: text(t.name), want: wantOf(t.want) })),
+        types: named(s.types, t => ({ name: text(t.name), want: wantOf(t.want), notes: text(t.notes) })), // notes: what the type means
         locations: named(s.locations, l => ({ name: text(l.name) })).map(l => l.name),
     };
 }

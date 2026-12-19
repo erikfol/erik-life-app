@@ -21,8 +21,9 @@ const LISTS = [
         show: items => items.map(z => `<span class="list-chip">${esc(z.name)}</span>`).join('<span class="arrow">→</span>') },
     { key: 'types', title: 'Types of clothing', noun: 'type', column: 'Type',
         hint: 'Want = how many of that type a kid should have in one size (e.g. Pants 7 = seven pairs of pants in each size). What we have marks a type short when a kid’s size now or next has fewer than that. 0 or blank: never marked short.',
-        fields: [{ k: 'name', label: 'Type' }, { k: 'want', label: 'Want', kind: 'number' }],
-        show: items => items.map(t => `<span class="list-chip">${esc(t.name)}${t.want ? ` <span class="muted">want ${t.want}</span>` : ''}</span>`).join('') },
+        fields: [{ k: 'name', label: 'Type' }, { k: 'want', label: 'Want', kind: 'number' }, { k: 'notes', label: 'Notes', kind: 'note' }],
+        show: items => `<div class="table-wrap"><table class="type-list"><thead><tr><th>Type</th><th class="num">Want</th><th>Notes</th></tr></thead>
+            <tbody>${items.map(t => `<tr><th>${esc(t.name)}</th><td class="num">${t.want || '<span class="faint">—</span>'}</td><td class="type-notes">${esc(t.notes || '')}</td></tr>`).join('')}</tbody></table></div>` },
     { key: 'locations', title: 'Locations', noun: 'location', column: 'Location',
         fields: [{ k: 'name', label: 'Location' }],
         get: s => s.locations.map(name => ({ name })), put: (s, items) => { s.locations = items.map(i => i.name); },
@@ -42,7 +43,7 @@ function listBox(el, list, settings, redraw) {
             <div class="list-chips">${items.length ? list.show(items) : `<span class="muted">No ${esc(list.noun)}s yet. Press ✎ Edit to add some.</span>`}</div>`;
         el.querySelector('[data-edit]').onclick = edit;
     };
-    const input = (f, v) => (`<input type="text" data-f="${f.k}"${f.kind === 'number' ? ' inputmode="numeric" class="num-input"' : ''} value="${esc(v ?? '')}" aria-label="${esc(f.label)}">`);
+    const input = (f, v) => (`<input type="text" data-f="${f.k}"${f.kind === 'number' ? ' inputmode="numeric" class="num-input"' : f.kind === 'note' ? ' class="note-input" placeholder="What it is, e.g. basically a thicker long shirt"' : ''} value="${esc(v ?? '')}" aria-label="${esc(f.label)}">`);
     const itemRow = (item, i) => `<tr data-orig="${i ?? ''}"><td class="move">${moveButtons()}</td>
         ${list.fields.map(f => `<td>${input(f, item[f.k] === 0 ? '' : item[f.k])}</td>`).join('')}
         <td class="remove"><button type="button" class="danger" data-remove title="Remove" aria-label="Remove">✕</button></td></tr>`;

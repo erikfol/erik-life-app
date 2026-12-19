@@ -9,6 +9,7 @@ const whereText = where => Object.entries(where).map(([l, n]) => `${l || 'no loc
 
 /** What's short in a kid's sizes (several are counted together), for the kid's card. */
 function sizeBox(settings, counts, label, sizes) {
+    const notes = Object.fromEntries(settings.types.map(t => [t.name, t.notes])); // a type's note shows when pointed at
     if (!sizes.length) return `<div class="kid-size"><h4>${label}: <span class="muted">—</span></h4></div>`;
     const short = shortOf(settings, counts, sizes);
     const wanted = settings.types.some(t => t.want > 0);
@@ -16,7 +17,7 @@ function sizeBox(settings, counts, label, sizes) {
         <h4>${label}: ${sizes.map(z => `<span class="size-tag">${esc(z)}</span>`).join(' + ')} <span class="muted">· ${plural(totalIn(counts, sizes), 'piece')}${
             sizes.length > 1 ? ', counted together' : ''}</span></h4>
         ${!wanted ? '<p class="muted">Set how many of each type you want on the Lists page to see what’s short.</p>'
-        : short.length ? `<ul class="short-list">${short.map(x => `<li class="${x.have ? 'low' : 'none'}"><strong>${esc(x.type)}</strong>
+        : short.length ? `<ul class="short-list">${short.map(x => `<li class="${x.have ? 'low' : 'none'}"${notes[x.type] ? ` title="${esc(notes[x.type])}"` : ''}><strong>${esc(x.type)}</strong>
             ${x.have ? `${x.have} of ${x.want}` : `none (want ${x.want})`}</li>`).join('')}</ul>`
         : '<p class="enough">✓ Enough of everything</p>'}
     </div>`;
@@ -35,6 +36,7 @@ export async function renderHave(el) {
         if (next) (tags[next] ??= []).push({ kid: k.name, when: 'next' });
     }
     const want = Object.fromEntries(settings.types.map(t => [t.name, t.want]));
+    const notes = Object.fromEntries(settings.types.map(t => [t.name, t.notes]));
 
     const kidsHtml = settings.kids.length ? `<div class="kid-grid">${settings.kids.map((k, i) => `
         <div class="kid-card">
@@ -56,7 +58,7 @@ export async function renderHave(el) {
     };
     const gridHtml = rows.length ? `<div class="table-wrap"><table class="size-grid">
         <thead><tr><th>Type</th><th class="num" title="How many of each a kid should have in a size (set on the Lists page)">Want</th>${head}</tr></thead>
-        <tbody>${types.map(t => `<tr><th>${esc(t || '(no type)')}</th><td class="num muted">${want[t] || ''}</td>${sizes.map(z => cell(z, t)).join('')}</tr>`).join('')}</tbody>
+        <tbody>${types.map(t => `<tr><th>${esc(t || '(no type)')}${notes[t] ? `<div class="type-note">${esc(notes[t])}</div>` : ''}</th><td class="num muted">${want[t] || ''}</td>${sizes.map(z => cell(z, t)).join('')}</tr>`).join('')}</tbody>
         <tfoot><tr><th>Total</th><td></td>${sizes.map(z => `<td class="num"><strong>${counts.size[z]?.total || 0}</strong></td>`).join('')}</tr></tfoot>
         </table></div>
         <p class="note">Point at a number to see where those are. Red = none, yellow = fewer than wanted (only in the sizes a kid wears now or next).</p>`

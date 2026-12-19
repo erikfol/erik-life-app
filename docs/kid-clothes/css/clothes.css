@@ -55,3 +55,11 @@ table.sell-table { width: auto; }
 .list-chips .arrow { color: var(--faint); }
 .list-edit { width: auto; }
 .list-edit .num-input { width: 80px; }
+.list-edit .note-input { width: 380px; max-width: 60vw; }
+/* Types of clothing: Type, Want, Notes */
+table.type-list { width: auto; }
+.type-list th, .type-list td { padding: 6px 12px; }
+.type-list tbody th { text-align: left; background: none; white-space: nowrap; }
+.type-notes { color: #555; max-width: 520px; }
+/* A type's note under its name in the Every size grid */
+.type-note { font-weight: 400; font-size: 0.78em; color: var(--muted); white-space: normal; max-width: 220px; margin-top: 2px; }
