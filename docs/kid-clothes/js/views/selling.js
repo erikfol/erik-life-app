@@ -4,7 +4,7 @@ import { esc, toast } from '../../../shared/js/util.js';
 import { recordTable } from '../../../shared/js/recordtable.js';
 import { todayIso } from '../../../shared/js/dates.js';
 import { STATUSES, SOLD_PATH, SOLD_COLUMNS, loadSettings, saveSettings, loadClothes, saveClothes, loadSold, saveSold,
-    countUp, nextSize, sizesShown, sizeSummary } from '../clothes.js';
+    countUp, kidNext, sizesShown, sizeSummary } from '../clothes.js';
 
 let table = null;
 export const hasUnsavedEdits = () => !!table?.hasUnsavedEdits();
@@ -18,7 +18,7 @@ export async function renderSelling(el) {
     const counts = countUp(rows);
     const sizes = sizesShown(settings, counts).filter(z => z); // a line without a size can't be sold as a size
     // Which kids wear a size now, or are next in it: selling it is probably a mistake.
-    const kidsIn = z => settings.kids.flatMap(k => (k.size === z ? [`${k.name} (now)`] : nextSize(settings, k.size) === z ? [`${k.name} (next)`] : []));
+    const kidsIn = z => settings.kids.flatMap(k => (k.sizes.includes(z) ? [`${k.name} (now)`] : kidNext(settings, k) === z ? [`${k.name} (next)`] : []));
     const statusOf = z => settings.sizes.find(s => s.name === z)?.status || 'Keeping';
     const whereOf = z => Object.entries(counts.size[z]?.where || {}).map(([l, n]) => `${l || 'no location'} ${n}`).join(', ');
 

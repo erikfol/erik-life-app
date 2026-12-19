@@ -1,5 +1,5 @@
 // Kid Clothes data, all in inputs/kid-clothes/ (kept out of git, so the kids' names live only there):
-//   settings.json  the lists: kids (with the size each wears now), sizes (smallest first, each with its selling status),
+//   settings.json  the lists: kids (with the sizes each wears now: one, or two when between sizes), sizes (smallest first, each with its selling status),
 //                  types of clothing (with how many of each a kid should have in a size) and locations
 //   clothes.csv    what we have: one line per type of clothing in a size and a place (7 · Shorts · 4 · Attic)
 //   sold.csv       the sizes that were sold, and what was in them
@@ -24,13 +24,14 @@ const STARTING = {
     locations: ['Dresser', 'Closet', 'Attic'],
 };
 
-/** Any shape of settings (an older or hand-edited file) → { kids: [{ name, size }], sizes: [{ name, status }], types: [{ name, want }], locations: [name] }. */
+/** Any shape of settings (an older or hand-edited file) → { kids: [{ name, sizes: [size] }], sizes: [{ name, status }], types: [{ name, want }], locations: [name] }. */
 export function cleanSettings(s = {}) {
     const text = v => String(v ?? '').trim();
     const named = (list, fn) => (Array.isArray(list) ? list : []).map(x => fn(typeof x === 'string' ? { name: x } : (Array.isArray(x) ? { name: x[0], want: x[1] } : x || {})))
         .filter(x => x.name);
     return {
-        kids: named(s.kids, k => ({ name: text(k.name), size: text(k.size) })),
+        // sizes: the ones the kid wears now (a file from before several were allowed has one, as size)
+        kids: named(s.kids, k => ({ name: text(k.name), sizes: [...new Set((Array.isArray(k.sizes) ? k.sizes : [k.size]).map(text).filter(Boolean))] })),
         sizes: named(s.sizes, z => ({ name: text(z.name), status: STATUSES.includes(z.status) ? z.status : STATUSES[0] })),
         types: named(s.types, t => ({ name: text(t.name), want: wantOf(t.want) })),
         locations: named(s.locations, l => ({ name: text(l.name) })).map(l => l.name),
@@ -114,10 +115,28 @@ export function nextSize(settings, size) {
     return i >= 0 ? settings.sizes[i + 1]?.name || '' : '';
 }
 
-/** Per type wanted in `size`: [{ type, have, want }] for the ones with fewer than wanted (none at all first). */
-export function shortOf(settings, counts, size) {
-    const s = counts.size[size];
-    return settings.types.filter(t => t.want > 0).map(t => ({ type: t.name, have: s?.type[t.name]?.n || 0, want: t.want }))
+/** A kid's sizes now in the sizes list's order (smallest first; any not on the list last). */
+export function kidSizes(settings, kid) {
+    const at = z => { const i = settings.sizes.findIndex(x => x.name === z); return i < 0 ? Infinity : i; };
+    return [...kid.sizes].sort((a, b) => at(a) - at(b));
+}
+
+/** A kid's next size: the one after the biggest size they wear now ('' when none). */
+export function kidNext(settings, kid) {
+    const listed = kidSizes(settings, kid).filter(z => settings.sizes.some(x => x.name === z));
+    return listed.length ? nextSize(settings, listed.at(-1)) : '';
+}
+
+/** Pieces of each type in `sizes` (one size, or several counted together). */
+const piecesIn = (counts, sizes, type) => [].concat(sizes).reduce((n, z) => n + (counts.size[z]?.type[type]?.n || 0), 0);
+export const totalIn = (counts, sizes) => [].concat(sizes).reduce((n, z) => n + (counts.size[z]?.total || 0), 0);
+
+/**
+ * Per type wanted, in `sizes` (one size, or a kid's sizes now counted together): [{ type, have, want }] for the ones
+ * with fewer than wanted (none at all first).
+ */
+export function shortOf(settings, counts, sizes) {
+    return settings.types.filter(t => t.want > 0).map(t => ({ type: t.name, have: piecesIn(counts, sizes, t.name), want: t.want }))
         .filter(x => x.have < x.want)
         .sort((a, b) => (b.have === 0) - (a.have === 0)); // stable: otherwise in the list's order
 }

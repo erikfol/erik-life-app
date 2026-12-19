@@ -2,10 +2,10 @@
 // what's short in a size. Run: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanSettings, countUp, nextSize, shortOf, piecesOf, sizeSummary, sizesShown } from '../docs/kid-clothes/js/clothes.js';
+import { cleanSettings, countUp, nextSize, kidNext, kidSizes, shortOf, piecesOf, sizeSummary, sizesShown } from '../docs/kid-clothes/js/clothes.js';
 
 const settings = cleanSettings({
-    kids: [{ name: 'A', size: '7' }],
+    kids: [{ name: 'A', size: '7' }, { name: 'B', sizes: ['8', '7', ''] }], // A: a file from before several sizes
     sizes: ['6', { name: '7', status: 'To sell' }, '8'],
     types: [['Pants', 3], ['Shorts', 2], { name: 'Hats' }],
     locations: ['Dresser', 'Attic'],
@@ -18,6 +18,7 @@ const rows = [
 ];
 
 test('settings of any shape come out the same', () => {
+    assert.deepEqual(settings.kids, [{ name: 'A', sizes: ['7'] }, { name: 'B', sizes: ['8', '7'] }]);
     assert.deepEqual(settings.sizes, [{ name: '6', status: 'Keeping' }, { name: '7', status: 'To sell' }, { name: '8', status: 'Keeping' }]);
     assert.deepEqual(settings.types, [{ name: 'Pants', want: 3 }, { name: 'Shorts', want: 2 }, { name: 'Hats', want: 0 }]);
     assert.deepEqual(settings.locations, ['Dresser', 'Attic']);
@@ -40,4 +41,13 @@ test('next size and what is short', () => {
     // In 8: no Pants (want 3) comes first, then Shorts 1 of 2; Hats aren't wanted.
     assert.deepEqual(shortOf(settings, c, '8'), [{ type: 'Pants', have: 0, want: 3 }, { type: 'Shorts', have: 1, want: 2 }]);
     assert.deepEqual(shortOf(settings, c, '7'), [{ type: 'Shorts', have: 0, want: 2 }]);
+});
+
+test('a kid between sizes: both counted together, next is after the bigger one', () => {
+    const b = settings.kids[1], c = countUp(rows);
+    assert.deepEqual(kidSizes(settings, b), ['7', '8']);
+    assert.equal(kidNext(settings, b), '');
+    assert.equal(kidNext(settings, settings.kids[0]), '8');
+    // 7 + 8: Pants 3 (enough), Shorts 1 of 2.
+    assert.deepEqual(shortOf(settings, c, ['7', '8']), [{ type: 'Shorts', have: 1, want: 2 }]);
 });

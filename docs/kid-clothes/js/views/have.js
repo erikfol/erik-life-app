@@ -1,20 +1,20 @@
-// What we have (#have): each kid's size now and next with what's short in them, every size's count of each type of
+// What we have (#have): each kid's sizes now (one, or two when between sizes) and next with what's short in them, every size's count of each type of
 // clothing, and where each size is kept.
 import { esc, toast } from '../../../shared/js/util.js';
-import { loadSettings, saveSettings, loadClothes, countUp, nextSize, shortOf, sizesShown, typesShown, locationsShown } from '../clothes.js';
+import { loadSettings, saveSettings, loadClothes, countUp, kidSizes, kidNext, shortOf, totalIn, sizesShown, typesShown, locationsShown } from '../clothes.js';
 
 const sizeName = z => z || '(no size)';
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const whereText = where => Object.entries(where).map(([l, n]) => `${l || 'no location'}: ${n}`).join('\n');
 
-/** What's short in one size, for a kid's card. */
-function sizeBox(settings, counts, label, size) {
-    if (!size) return `<div class="kid-size"><h4>${label}: <span class="muted">—</span></h4></div>`;
-    const s = counts.size[size];
-    const short = shortOf(settings, counts, size);
+/** What's short in a kid's sizes (several are counted together), for the kid's card. */
+function sizeBox(settings, counts, label, sizes) {
+    if (!sizes.length) return `<div class="kid-size"><h4>${label}: <span class="muted">—</span></h4></div>`;
+    const short = shortOf(settings, counts, sizes);
     const wanted = settings.types.some(t => t.want > 0);
     return `<div class="kid-size">
-        <h4>${label}: <span class="size-tag">${esc(size)}</span> <span class="muted">· ${plural(s?.total || 0, 'piece')}</span></h4>
+        <h4>${label}: ${sizes.map(z => `<span class="size-tag">${esc(z)}</span>`).join(' + ')} <span class="muted">· ${plural(totalIn(counts, sizes), 'piece')}${
+            sizes.length > 1 ? ', counted together' : ''}</span></h4>
         ${!wanted ? '<p class="muted">Set how many of each type you want on the Lists page to see what’s short.</p>'
         : short.length ? `<ul class="short-list">${short.map(x => `<li class="${x.have ? 'low' : 'none'}"><strong>${esc(x.type)}</strong>
             ${x.have ? `${x.have} of ${x.want}` : `none (want ${x.want})`}</li>`).join('')}</ul>`
@@ -30,19 +30,19 @@ export async function renderHave(el) {
     // Size → the kids wearing it now or next, for the column heads.
     const tags = {};
     for (const k of settings.kids) {
-        if (k.size) (tags[k.size] ??= []).push({ kid: k.name, when: 'now' });
-        const next = nextSize(settings, k.size);
+        for (const z of k.sizes) (tags[z] ??= []).push({ kid: k.name, when: 'now' });
+        const next = kidNext(settings, k);
         if (next) (tags[next] ??= []).push({ kid: k.name, when: 'next' });
     }
     const want = Object.fromEntries(settings.types.map(t => [t.name, t.want]));
-    const sizeOptions = v => `<option value="">—</option>` + settings.sizes.map(z => `<option${z.name === v ? ' selected' : ''}>${esc(z.name)}</option>`).join('');
 
     const kidsHtml = settings.kids.length ? `<div class="kid-grid">${settings.kids.map((k, i) => `
         <div class="kid-card">
-            <div class="kid-head"><h3>${esc(k.name)}</h3>
-                <label class="kid-now">Wearing now <select data-kid="${i}">${sizeOptions(k.size)}</select></label></div>
-            ${sizeBox(settings, counts, 'Now', k.size)}
-            ${sizeBox(settings, counts, 'Next', nextSize(settings, k.size))}
+            <h3>${esc(k.name)}</h3>
+            <div class="kid-now"><span>Wearing now</span>${settings.sizes.map(z => `<button type="button" class="size-pick${k.sizes.includes(z.name) ? ' on' : ''}"
+                data-kid="${i}" data-size="${esc(z.name)}" aria-pressed="${k.sizes.includes(z.name)}">${esc(z.name)}</button>`).join('')}</div>
+            ${sizeBox(settings, counts, 'Now', kidSizes(settings, k))}
+            ${sizeBox(settings, counts, 'Next', kidNext(settings, k) ? [kidNext(settings, k)] : [])}
         </div>`).join('')}</div>`
         : '<div class="banner blue">No kids yet. Add them on the <a href="#lists">Lists</a> page.</div>';
 
@@ -77,12 +77,14 @@ export async function renderHave(el) {
         <section><h2>Every size</h2>${gridHtml}</section>
         ${whereHtml ? `<section><h2>Where it is</h2>${whereHtml}</section>` : ''}`;
 
-    el.querySelectorAll('[data-kid]').forEach(sel => sel.addEventListener('change', async () => {
-        const k = settings.kids[+sel.dataset.kid];
-        k.size = sel.value;
+    // A size button turns that size on or off for the kid (several can be on, e.g. between 7 and 8).
+    el.querySelectorAll('[data-kid]').forEach(b => b.addEventListener('click', async () => {
+        const k = settings.kids[+b.dataset.kid], z = b.dataset.size;
+        k.sizes = kidSizes(settings, { sizes: k.sizes.includes(z) ? k.sizes.filter(x => x !== z) : [...k.sizes, z] }); // kept smallest first
+        b.disabled = true;
         try {
             await saveSettings(settings);
-            toast(`${k.name} wears ${k.size || 'no size set'} now`, 'ok');
+            toast(`${k.name} wears ${kidSizes(settings, k).join(' + ') || 'no size set'} now`, 'ok');
         } catch (err) { toast(`Couldn't save: ${err.message}`, 'bad'); }
         renderHave(el);
     }));

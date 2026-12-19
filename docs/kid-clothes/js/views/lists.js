@@ -12,14 +12,15 @@ export const forget = () => { boxes.length = 0; };
 // Each list: how its items read from and go back into the settings, their fields, and the clothes column a rename changes.
 const LISTS = [
     { key: 'kids', title: 'Kids', noun: 'kid', column: null,
-        fields: [{ k: 'name', label: 'Name' }, { k: 'size', label: 'Wearing now', kind: 'size' }],
-        show: items => items.map(k => `<span class="list-chip"><strong>${esc(k.name)}</strong> ${k.size ? `wears ${esc(k.size)}` : '<span class="muted">no size set</span>'}</span>`).join('') },
+        hint: 'Pick the sizes each kid wears now on the What we have page.',
+        fields: [{ k: 'name', label: 'Name' }],
+        show: items => items.map(k => `<span class="list-chip"><strong>${esc(k.name)}</strong> ${k.sizes.length ? `wears ${esc(k.sizes.join(', '))}` : '<span class="muted">no size set</span>'}</span>`).join('') },
     { key: 'sizes', title: 'Sizes', noun: 'size', column: 'Size',
-        hint: 'Smallest first: a kid’s next size is the one after the size they wear now.',
+        hint: 'Smallest first: a kid’s next size is the one after the biggest size they wear now.',
         fields: [{ k: 'name', label: 'Size' }],
         show: items => items.map(z => `<span class="list-chip">${esc(z.name)}</span>`).join('<span class="arrow">→</span>') },
     { key: 'types', title: 'Types of clothing', noun: 'type', column: 'Type',
-        hint: 'Want = how many of each a kid should have in a size (0 or blank: not checked). What we have shows what’s short.',
+        hint: 'Want = how many of that type a kid should have in one size (e.g. Pants 7 = seven pairs of pants in each size). What we have marks a type short when a kid’s size now or next has fewer than that. 0 or blank: never marked short.',
         fields: [{ k: 'name', label: 'Type' }, { k: 'want', label: 'Want', kind: 'number' }],
         show: items => items.map(t => `<span class="list-chip">${esc(t.name)}${t.want ? ` <span class="muted">want ${t.want}</span>` : ''}</span>`).join('') },
     { key: 'locations', title: 'Locations', noun: 'location', column: 'Location',
@@ -41,10 +42,7 @@ function listBox(el, list, settings, redraw) {
             <div class="list-chips">${items.length ? list.show(items) : `<span class="muted">No ${esc(list.noun)}s yet. Press ✎ Edit to add some.</span>`}</div>`;
         el.querySelector('[data-edit]').onclick = edit;
     };
-    const sizeSelect = v => `<select data-f="size" aria-label="Wearing now"><option value="">—</option>${settings.sizes.map(z =>
-        `<option${z.name === v ? ' selected' : ''}>${esc(z.name)}</option>`).join('')}</select>`;
-    const input = (f, v) => (f.kind === 'size' ? sizeSelect(v)
-        : `<input type="text" data-f="${f.k}"${f.kind === 'number' ? ' inputmode="numeric" class="num-input"' : ''} value="${esc(v ?? '')}" aria-label="${esc(f.label)}">`);
+    const input = (f, v) => (`<input type="text" data-f="${f.k}"${f.kind === 'number' ? ' inputmode="numeric" class="num-input"' : ''} value="${esc(v ?? '')}" aria-label="${esc(f.label)}">`);
     const itemRow = (item, i) => `<tr data-orig="${i ?? ''}"><td class="move">${moveButtons()}</td>
         ${list.fields.map(f => `<td>${input(f, item[f.k] === 0 ? '' : item[f.k])}</td>`).join('')}
         <td class="remove"><button type="button" class="danger" data-remove title="Remove" aria-label="Remove">✕</button></td></tr>`;
@@ -115,7 +113,7 @@ function listBox(el, list, settings, redraw) {
                 return { ...old, ...Object.fromEntries(list.fields.map(f => [f.k, f.kind === 'number' ? Number(r[f.k]) || 0 : r[f.k]])) };
             });
             if (list.put) list.put(s, items); else s[list.key] = items;
-            if (list.key === 'sizes') s.kids.forEach(k => { if (renames.has(k.size)) k.size = renames.get(k.size); else if (removed.includes(k.size)) k.size = ''; });
+            if (list.key === 'sizes') s.kids.forEach(k => { k.sizes = k.sizes.filter(z => !removed.includes(z)).map(z => renames.get(z) ?? z); });
             if (clothes && renames.size) {
                 let changed = 0;
                 for (const c of clothes) {
