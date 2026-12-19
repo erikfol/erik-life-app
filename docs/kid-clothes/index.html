@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kid Clothes</title>
+    <link rel="manifest" href="../manifest.webmanifest">
+    <link rel="icon" href="../icon-192.png">
+    <meta name="theme-color" content="#1a1a2e">
+    <link rel="stylesheet" href="../shared/css/base.css">
+    <link rel="stylesheet" href="../shared/css/app.css">
+    <link rel="stylesheet" href="../shared/css/records.css">
+    <link rel="stylesheet" href="../shared/css/sections.css">
+    <link rel="stylesheet" href="css/clothes.css">
+    <!-- app-version:start (written by tools/stamp_version.py) -->
+    <script type="module">
+        const VERSION = "20261219113639";
+        const FILES = ["css/clothes.css", "js/app.js", "js/clothes.js", "js/views/clothes.js", "js/views/have.js", "js/views/lists.js", "js/views/selling.js", "../shared/css/app.css", "../shared/css/base.css", "../shared/css/records.css", "../shared/css/sections.css", "../shared/js/columns.js", "../shared/js/csv.js", "../shared/js/datatable.js", "../shared/js/dates.js", "../shared/js/dropbox.js", "../shared/js/fileguard.js", "../shared/js/filtermenu.js", "../shared/js/folder.js", "../shared/js/fs.js", "../shared/js/infobox.js", "../shared/js/lightbox.js", "../shared/js/navcolors.js", "../shared/js/recordtable.js", "../shared/js/section.js", "../shared/js/util.js"];
+        // After an update, fetch every file fresh once so new pages never run with old cached code.
+        try {
+            if (localStorage.getItem('kid-clothes-version') !== VERSION) {
+                await Promise.all(FILES.map(f => fetch(f, { cache: 'reload' }).catch(() => null)));
+                localStorage.setItem('kid-clothes-version', VERSION);
+                document.querySelectorAll('link[rel=stylesheet]').forEach(l => { l.href = l.getAttribute('href') + '?v=' + VERSION; });
+            }
+        } catch { /* storage blocked: just start */ }
+        await import("./js/app.js");
+    </script>
+    <!-- app-version:end -->
+</head>
+<body>
+    <header class="topbar">
+        <a class="home-link" href="../" title="Back to the home page">⌂ Home</a>
+        <div class="brand">Kid Clothes</div>
+        <nav id="nav">
+            <a href="#have">What we have</a>
+            <a href="#clothes">Clothes</a>
+            <a href="#selling">Selling</a>
+            <a href="#lists">Lists</a>
+        </nav>
+        <div class="status">
+            <span id="st-folder" class="pill">No folder</span>
+        </div>
+    </header>
+    <main id="view"></main>
+    <div id="toast"></div>
+</body>
+</html>

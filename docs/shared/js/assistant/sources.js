@@ -19,7 +19,7 @@ import { scrubRow, scrubTree, scrubText } from './scrub.js';
 // The folders under inputs/ read as they are, each as its own source per file. A new section's folder goes here.
 const FOLDERS = [
     ['401k', '401(k)'], ['taxes', 'Taxes'], ['health', 'Health'], ['vehicles', 'Vehicles'], ['house', 'House'], ['pets', 'Pets'],
-    ['insurance', 'Insurance'], ['dinner-planner', 'Dinner Planner'], ['kid-lunches', 'Kid Lunches'], ['gifts', 'Gifts, birthdays and anniversaries'],
+    ['insurance', 'Insurance'], ['dinner-planner', 'Dinner Planner'], ['kid-lunches', 'Kid Lunches'], ['kid-clothes', 'Kid clothes (sizes, what we have and where, sold sizes)'], ['gifts', 'Gifts, birthdays and anniversaries'],
     ['career', 'Working career'], ['electric', 'Electric'], ['heat_home', 'Home heating'], ['forgettable_subs', 'Forgettable subscriptions'], ['income', 'Notes on why take-home pay changed (by paycheck date)'],
 ];
 // Read through the app's own code below instead, or an internal copy of what's in another source.

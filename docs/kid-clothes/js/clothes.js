@@ -1,0 +1,149 @@
+// Kid Clothes data, all in inputs/kid-clothes/ (kept out of git, so the kids' names live only there):
+//   settings.json  the lists: kids (with the size each wears now), sizes (smallest first, each with its selling status),
+//                  types of clothing (with how many of each a kid should have in a size) and locations
+//   clothes.csv    what we have: one line per type of clothing in a size and a place (7 · Shorts · 4 · Attic)
+//   sold.csv       the sizes that were sold, and what was in them
+import * as fs from '../../shared/js/fs.js';
+import { tableRows, tableCSV } from '../../shared/js/csv.js';
+import { readTracked, writeTracked } from '../../shared/js/fileguard.js';
+
+export const DIR = 'inputs/kid-clothes';
+export const SETTINGS_PATH = `${DIR}/settings.json`;
+export const CLOTHES_PATH = `${DIR}/clothes.csv`;
+export const SOLD_PATH = `${DIR}/sold.csv`;
+
+/** A size's selling status: the Selling page sets it; Sold takes the size away. */
+export const STATUSES = ['Keeping', 'To sell', 'Listed for sale'];
+
+// What a new folder starts with (no kids: they're added on the Lists page). Every list can be changed there.
+const STARTING = {
+    kids: [],
+    sizes: ['4T', '5T', '6', '7', '8', 'Sm', 'Med', 'Lg'],
+    types: [['Pants', 7], ['Shorts', 7], ['T-shirts', 10], ['Long shirts', 7], ['Sweatshirts', 3], ['Pajamas', 5],
+        ['Underwear', 10], ['Socks', 10], ['Jackets', 1], ['Swimsuits', 2]],
+    locations: ['Dresser', 'Closet', 'Attic'],
+};
+
+/** Any shape of settings (an older or hand-edited file) → { kids: [{ name, size }], sizes: [{ name, status }], types: [{ name, want }], locations: [name] }. */
+export function cleanSettings(s = {}) {
+    const text = v => String(v ?? '').trim();
+    const named = (list, fn) => (Array.isArray(list) ? list : []).map(x => fn(typeof x === 'string' ? { name: x } : (Array.isArray(x) ? { name: x[0], want: x[1] } : x || {})))
+        .filter(x => x.name);
+    return {
+        kids: named(s.kids, k => ({ name: text(k.name), size: text(k.size) })),
+        sizes: named(s.sizes, z => ({ name: text(z.name), status: STATUSES.includes(z.status) ? z.status : STATUSES[0] })),
+        types: named(s.types, t => ({ name: text(t.name), want: wantOf(t.want) })),
+        locations: named(s.locations, l => ({ name: text(l.name) })).map(l => l.name),
+    };
+}
+const wantOf = v => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? n : 0; };
+
+/** track: false for read-only use (the save guard keeps the version this page is editing). */
+export async function loadSettings(track = true) {
+    const text = track ? await readTracked(SETTINGS_PATH) : await fs.readText(SETTINGS_PATH);
+    return cleanSettings(text === null ? STARTING : JSON.parse(text));
+}
+
+export async function saveSettings(s) {
+    await writeTracked(SETTINGS_PATH, JSON.stringify(cleanSettings(s), null, 2) + '\n');
+}
+
+export const CLOTHES_COLUMNS = [
+    { name: 'Size', kind: 'choice' },
+    { name: 'Type', kind: 'choice' },
+    { name: 'How many', kind: 'number' },
+    { name: 'Location', kind: 'choice' },
+    { name: 'Notes', kind: 'text' },
+];
+
+export async function loadClothes(track = true) {
+    const text = track ? await readTracked(CLOTHES_PATH) : await fs.readText(CLOTHES_PATH);
+    return text === null ? [] : tableRows(text, CLOTHES_COLUMNS.map(c => c.name));
+}
+
+export async function saveClothes(rows) {
+    await writeTracked(CLOTHES_PATH, tableCSV(CLOTHES_COLUMNS.map(c => c.name), rows));
+}
+
+export const SOLD_COLUMNS = [
+    { name: 'Date', kind: 'date' },
+    { name: 'Size', kind: 'suggest' },
+    { name: 'Sold to', kind: 'suggest' },
+    { name: 'Amount', kind: 'money' },
+    { name: 'What was in it', kind: 'text', wide: true },
+    { name: 'Notes', kind: 'text' },
+];
+
+export async function loadSold(track = true) {
+    const text = track ? await readTracked(SOLD_PATH) : await fs.readText(SOLD_PATH);
+    return text === null ? [] : tableRows(text, SOLD_COLUMNS.map(c => c.name));
+}
+
+export async function saveSold(rows) {
+    await writeTracked(SOLD_PATH, tableCSV(SOLD_COLUMNS.map(c => c.name), rows));
+}
+
+/** How many pieces a line is: its How many, or 1 when that's blank (a line is at least one thing). */
+export function piecesOf(row) {
+    const s = String(row['How many'] ?? '').trim();
+    if (s === '') return 1;
+    const n = Number(s);
+    return Number.isFinite(n) && n >= 0 ? n : 1;
+}
+
+/**
+ * Everything counted: { total, size: { [size]: { total, type: { [type]: { n, where: { [location]: n } } }, where: { [location]: n } } } }.
+ * A blank size, type or location counts under ''.
+ */
+export function countUp(rows) {
+    const out = { total: 0, size: {} };
+    for (const r of rows) {
+        const n = piecesOf(r), size = (r.Size || '').trim(), type = (r.Type || '').trim(), loc = (r.Location || '').trim();
+        const s = out.size[size] ??= { total: 0, type: {}, where: {} };
+        const t = s.type[type] ??= { n: 0, where: {} };
+        out.total += n; s.total += n; t.n += n;
+        t.where[loc] = (t.where[loc] || 0) + n;
+        s.where[loc] = (s.where[loc] || 0) + n;
+    }
+    return out;
+}
+
+/** The size after `size` in the sizes list ('' at the end, or when it isn't in the list). */
+export function nextSize(settings, size) {
+    const i = settings.sizes.findIndex(z => z.name === size);
+    return i >= 0 ? settings.sizes[i + 1]?.name || '' : '';
+}
+
+/** Per type wanted in `size`: [{ type, have, want }] for the ones with fewer than wanted (none at all first). */
+export function shortOf(settings, counts, size) {
+    const s = counts.size[size];
+    return settings.types.filter(t => t.want > 0).map(t => ({ type: t.name, have: s?.type[t.name]?.n || 0, want: t.want }))
+        .filter(x => x.have < x.want)
+        .sort((a, b) => (b.have === 0) - (a.have === 0)); // stable: otherwise in the list's order
+}
+
+/** The sizes to show, in order: the list's, then any used on a line but not in the list (typed into the file by hand). */
+export function sizesShown(settings, counts) {
+    const listed = settings.sizes.map(z => z.name);
+    return [...listed, ...Object.keys(counts.size).filter(z => z && !listed.includes(z)), ...(counts.size[''] ? [''] : [])];
+}
+
+/** The same for types and locations. */
+export function typesShown(settings, counts) {
+    const listed = settings.types.map(t => t.name);
+    const used = new Set(Object.values(counts.size).flatMap(s => Object.keys(s.type)));
+    return [...listed, ...[...used].filter(t => t && !listed.includes(t)), ...(used.has('') ? [''] : [])];
+}
+export function locationsShown(settings, counts) {
+    const used = new Set(Object.values(counts.size).flatMap(s => Object.keys(s.where)));
+    return [...settings.locations, ...[...used].filter(l => l && !settings.locations.includes(l)), ...(used.has('') ? [''] : [])];
+}
+
+/** '4 Pants, 2 Shorts (Attic 5, Dresser 1)': what a size's lines add up to, for the sold record. */
+export function sizeSummary(settings, counts, size) {
+    const s = counts.size[size];
+    if (!s) return 'nothing listed';
+    const types = typesShown(settings, counts).filter(t => s.type[t]?.n).map(t => `${s.type[t].n} ${t || '(no type)'}`);
+    const where = Object.entries(s.where).map(([l, n]) => `${l || 'no location'} ${n}`);
+    return `${s.total} pieces: ${types.join(', ')}${where.length ? ` (${where.join(', ')})` : ''}`;
+}

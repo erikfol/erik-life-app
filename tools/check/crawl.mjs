@@ -7,7 +7,7 @@ import path from 'node:path';
 import { open, settle, sleep } from './browser.mjs';
 
 export const SECTIONS = ['', 'bills-etc/', '401k/', 'taxes/', 'health/', 'vehicles/', 'house/', 'pets/', 'insurance/',
-    'dinner-planner/', 'kid-lunches/', 'gifts/', 'career/'];
+    'dinner-planner/', 'kid-lunches/', 'kid-clothes/', 'gifts/', 'career/'];
 const MAX_PER_SECTION = 80;
 
 const SNAPSHOT = `(() => {

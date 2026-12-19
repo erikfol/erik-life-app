@@ -1,0 +1,54 @@
+/* Kid Clothes: the kids' cards, the size grids, the Selling table and the Lists chips. Tables and buttons come from the shared stylesheets. */
+.faint { color: var(--faint); }
+
+/* What we have: a card per kid with its size now and next, and what's short in them */
+.kid-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; }
+.kid-card { border: 1px solid var(--line-strong); border-radius: 10px; padding: 14px 16px; background: var(--surface); }
+.kid-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.kid-head h3 { font-size: 1.15em; }
+.kid-now { font-size: 0.85em; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.kid-now select { min-width: 80px; }
+.kid-size { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+.kid-size h4 { font-size: 0.95em; margin-bottom: 6px; }
+.size-tag { display: inline-block; background: var(--head); border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 8px; }
+.short-list { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.short-list li { font-size: 0.85em; border-radius: 6px; padding: 3px 8px; }
+.short-list li.none { background: #fdecea; color: #a5281b; }
+.short-list li.low { background: #fff6dd; color: #8a6100; }
+.enough { color: var(--green); font-size: 0.9em; }
+
+/* Every size / Where it is: types (or sizes) down, sizes (or places) across */
+table.size-grid { width: auto; }
+.size-grid th, .size-grid td { padding: 6px 10px; }
+.size-grid tbody th, .size-grid tfoot th { text-align: left; font-weight: 600; background: none; white-space: nowrap; }
+.size-grid thead th { vertical-align: bottom; white-space: nowrap; }
+.size-grid td.num { min-width: 48px; }
+.size-grid td.none { background: #fdecea; color: #a5281b; font-weight: 600; }
+.size-grid td.low { background: #fff6dd; color: #8a6100; font-weight: 600; }
+.size-grid td.ok { background: #eaf7ef; }
+.size-grid tfoot td, .size-grid tfoot th { border-top: 2px solid var(--line-strong); }
+.kid-tag { display: block; font-size: 0.7em; font-weight: 600; border-radius: 6px; padding: 1px 6px; margin-top: 3px; text-align: center; }
+.kid-tag.now { background: var(--blue); color: #fff; }
+.kid-tag.next { background: #e3ecfa; color: var(--blue-text); }
+
+/* Selling: a row per size, coloured by its status */
+table.sell-table { width: auto; }
+.sell-table th, .sell-table td { padding: 6px 12px; vertical-align: middle; }
+.sell-table tbody th { text-align: left; background: none; }
+.sell-table tr.sell td, .sell-table tr.sell th { background: #fff6dd; }
+.sell-table tr.listed td, .sell-table tr.listed th { background: #e3ecfa; }
+
+/* The Sold… dialog */
+.kc-dialog { border: 0; border-radius: 10px; padding: 0; width: min(460px, calc(100vw - 32px)); margin: auto; box-shadow: 0 10px 40px rgba(0,0,0,0.25); }
+.kc-dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
+.kc-dialog form { padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.kc-dialog h2 { font-size: 1.2em; }
+.kc-dialog textarea { font: inherit; font-size: 0.95em; padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 6px; }
+.kc-dialog .banner { margin: 0; }
+
+/* Lists: the items as chips; editing uses the information box's edit table */
+.list-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.list-chip { border: 1px solid var(--line-strong); border-radius: 14px; padding: 4px 12px; background: var(--surface); font-size: 0.92em; }
+.list-chips .arrow { color: var(--faint); }
+.list-edit { width: auto; }
+.list-edit .num-input { width: 80px; }

@@ -1,0 +1,43 @@
+// Kid Clothes' counting (docs/kid-clothes/js/clothes.js): pieces per size, type and place, a kid's next size, and
+// what's short in a size. Run: node --test tests/
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cleanSettings, countUp, nextSize, shortOf, piecesOf, sizeSummary, sizesShown } from '../docs/kid-clothes/js/clothes.js';
+
+const settings = cleanSettings({
+    kids: [{ name: 'A', size: '7' }],
+    sizes: ['6', { name: '7', status: 'To sell' }, '8'],
+    types: [['Pants', 3], ['Shorts', 2], { name: 'Hats' }],
+    locations: ['Dresser', 'Attic'],
+});
+const rows = [
+    { Size: '7', Type: 'Pants', 'How many': '2', Location: 'Dresser' },
+    { Size: '7', Type: 'Pants', 'How many': '', Location: 'Attic' }, // blank = 1
+    { Size: '8', Type: 'Shorts', 'How many': '1', Location: 'Attic' },
+    { Size: '10', Type: 'Hats', 'How many': '4', Location: 'Attic' }, // a size not on the list
+];
+
+test('settings of any shape come out the same', () => {
+    assert.deepEqual(settings.sizes, [{ name: '6', status: 'Keeping' }, { name: '7', status: 'To sell' }, { name: '8', status: 'Keeping' }]);
+    assert.deepEqual(settings.types, [{ name: 'Pants', want: 3 }, { name: 'Shorts', want: 2 }, { name: 'Hats', want: 0 }]);
+    assert.deepEqual(settings.locations, ['Dresser', 'Attic']);
+});
+
+test('pieces are counted by size, type and place', () => {
+    assert.equal(piecesOf({ 'How many': '' }), 1);
+    const c = countUp(rows);
+    assert.equal(c.total, 8);
+    assert.equal(c.size['7'].total, 3);
+    assert.deepEqual(c.size['7'].type.Pants.where, { Dresser: 2, Attic: 1 });
+    assert.deepEqual(sizesShown(settings, c), ['6', '7', '8', '10']);
+    assert.equal(sizeSummary(settings, c, '7'), '3 pieces: 3 Pants (Dresser 2, Attic 1)');
+});
+
+test('next size and what is short', () => {
+    assert.equal(nextSize(settings, '7'), '8');
+    assert.equal(nextSize(settings, '8'), '');
+    const c = countUp(rows);
+    // In 8: no Pants (want 3) comes first, then Shorts 1 of 2; Hats aren't wanted.
+    assert.deepEqual(shortOf(settings, c, '8'), [{ type: 'Pants', have: 0, want: 3 }, { type: 'Shorts', have: 1, want: 2 }]);
+    assert.deepEqual(shortOf(settings, c, '7'), [{ type: 'Shorts', have: 0, want: 2 }]);
+});

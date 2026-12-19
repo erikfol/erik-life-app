@@ -25,7 +25,7 @@ export const PAGES = {
     'bills-etc/subs': ['bills-etc/#subs', 'Forgettable Subs'],
     '401k': ['401k/', '401(k)'], taxes: ['taxes/', 'Taxes'], health: ['health/', 'Health'], vehicles: ['vehicles/', 'Vehicles'],
     house: ['house/', 'House'], pets: ['pets/', 'Pets'], insurance: ['insurance/', 'Insurance'], 'dinner-planner': ['dinner-planner/', 'Dinner Planner'],
-    'kid-lunches': ['kid-lunches/', 'Kid Lunches'], gifts: ['gifts/', 'Gifts'], career: ['career/', 'Working Career'],
+    'kid-lunches': ['kid-lunches/', 'Kid Lunches'], 'kid-clothes': ['kid-clothes/', 'Kid Clothes'], gifts: ['gifts/', 'Gifts'], career: ['career/', 'Working Career'],
 };
 
 async function readEnv() {
