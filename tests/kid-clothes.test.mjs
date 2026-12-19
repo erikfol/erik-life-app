@@ -85,3 +85,17 @@ test('moving pieces: part of a line, all of it, onto a line already there', asyn
     assert.equal(lines[0]['How many'], '2'); // the rows passed in are left alone
     assert.throws(() => moveClothes(lines, 0, 3, 'Attic'));
 });
+
+test('lines for the same thing in the same place are combined, unless their notes differ', async () => {
+    const { combineClothes } = await import('../docs/kid-clothes/js/clothes.js');
+    const line = (n, notes = '', loc = 'Dresser') => ({ Size: '6-7', Type: 'T-shirts', 'How many': n, Location: loc, Notes: notes });
+    const show = r => r.map(x => `${x['How many']}/${x.Location}/${x.Notes}`);
+    let c = combineClothes([line('2'), line('3')]);
+    assert.deepEqual([show(c.rows), c.combined], [['5/Dresser/'], 1]);
+    c = combineClothes([line('2'), line('3', 'plain white')]); // one note: kept
+    assert.deepEqual(show(c.rows), ['5/Dresser/plain white']);
+    c = combineClothes([line('2', 'plain white'), line('3', 'with logos'), line('', 'plain white')]); // different notes stay apart
+    assert.deepEqual([show(c.rows), c.combined], [['3/Dresser/plain white', '3/Dresser/with logos'], 1]);
+    c = combineClothes([line('2'), line('3', '', 'Attic')]); // different places
+    assert.equal(c.combined, 0);
+});

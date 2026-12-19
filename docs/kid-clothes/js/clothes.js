@@ -130,6 +130,26 @@ export function moveClothes(rows, i, n, to) {
     return out;
 }
 
+/**
+ * Lines for the same size, type and location made into one (How many added up), as long as the rest agrees: their
+ * notes (and any column added with ⚙ Columns) are the same, or blank on one of them, so two lines kept apart on purpose
+ * ('2 · plain white', '3 · with logos') stay apart. Returns { rows, combined: how many lines were folded into another }.
+ */
+export function combineClothes(rows) {
+    const out = [];
+    let combined = 0;
+    const rest = r => Object.keys(r).filter(k => !['Size', 'Type', 'Location', 'How many'].includes(k) && !k.startsWith('_'));
+    const agree = (a, b) => [...new Set([...rest(a), ...rest(b)])].every(k => !(a[k] || '').trim() || !(b[k] || '').trim() || a[k].trim() === b[k].trim());
+    for (const r of rows) {
+        const into = out.find(x => samePlace(x, r) && agree(x, r));
+        if (!into) { out.push({ ...r }); continue; }
+        into['How many'] = String(piecesOf(into) + piecesOf(r));
+        for (const k of rest(r)) if (!(into[k] || '').trim()) into[k] = r[k];
+        combined++;
+    }
+    return { rows: out, combined };
+}
+
 /** How many pieces a line is: its How many, or 1 when that's blank (a line is at least one thing). */
 export function piecesOf(row) {
     const s = String(row['How many'] ?? '').trim();

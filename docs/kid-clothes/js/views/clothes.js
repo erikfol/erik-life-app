@@ -2,7 +2,7 @@
 // Move… on each line to move some or all of it to another place.
 import { esc, toast } from '../../../shared/js/util.js';
 import { recordTable } from '../../../shared/js/recordtable.js';
-import { CLOTHES_PATH, CLOTHES_COLUMNS, loadSettings, saveSettings, loadClothes, saveClothes, countUp, sortClothes, moveClothes, piecesOf } from '../clothes.js';
+import { CLOTHES_PATH, CLOTHES_COLUMNS, loadSettings, saveSettings, loadClothes, saveClothes, countUp, sortClothes, moveClothes, combineClothes, piecesOf } from '../clothes.js';
 
 let table = null;
 export const hasUnsavedEdits = () => !!table?.hasUnsavedEdits();
@@ -67,7 +67,7 @@ export async function renderClothes(el) {
             const i = now.findIndex(r => CLOTHES_COLUMNS.every(c => (r[c.name] || '') === (row[c.name] || '')));
             if (i < 0) throw new Error('that line has changed since this page loaded — reload (F5) and try again');
             if (!Number.isInteger(n) || n < 1 || n > piecesOf(now[i])) throw new Error(`How many must be 1 to ${piecesOf(now[i])}`);
-            await saveClothes(sortClothes(settings, moveClothes(now, i, n, to)));
+            await saveClothes(sortClothes(settings, combineClothes(moveClothes(now, i, n, to)).rows));
             toast(`Moved ${n} ${row.Type || 'piece'} (${row.Size}) to ${to}`, 'ok');
         } catch (err) { return toast(`Couldn't move: ${err.message}`, 'bad'); }
         forget();
@@ -85,6 +85,13 @@ export async function renderClothes(el) {
             Type: { list: settings.types.map(t => t.name), noun: 'type', add: addTo('types', name => ({ name, want: 0 })) },
             Location: { list: settings.locations, noun: 'location', add: addTo('locations', name => name) },
         },
-        save: async r => { await saveClothes(r); showTotal(r); },
+        // Lines for the same thing in the same place are combined (combineClothes); the table shows the result.
+        save: async r => {
+            const { rows: one, combined } = combineClothes(r);
+            await saveClothes(one);
+            r.splice(0, r.length, ...one); // the table keeps the rows it handed over
+            showTotal(r);
+            if (combined) toast(`Combined ${combined} line${combined === 1 ? '' : 's'} with another for the same size, type and place`, 'ok');
+        },
     });
 }
