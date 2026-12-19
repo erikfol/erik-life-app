@@ -20,6 +20,10 @@
 .short-list li.low { background: #fff6dd; color: #8a6100; }
 .enough { color: var(--green); font-size: 0.9em; }
 
+/* Clothes: every other size shaded, so each size reads as a group */
+#clothes tr.size-band td, #clothes tr.size-band td:first-child { background: #f3f6fc; }
+#clothes tr.size-band:hover td { background: var(--hover); }
+
 /* Every size / Where it is: types (or sizes) down, sizes (or places) across */
 table.size-grid { width: auto; }
 .size-grid th, .size-grid td { padding: 6px 10px; }

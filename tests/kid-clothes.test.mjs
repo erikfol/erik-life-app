@@ -51,3 +51,17 @@ test('a kid between sizes: both counted together, next is after the bigger one',
     // 7 + 8: Pants 3 (enough), Shorts 1 of 2.
     assert.deepEqual(shortOf(settings, c, ['7', '8']), [{ type: 'Shorts', have: 1, want: 2 }]);
 });
+
+test('clothes lines keep together: size, then type, then location, as on the lists', async () => {
+    const { sortClothes } = await import('../docs/kid-clothes/js/clothes.js');
+    const lines = [
+        { Size: '8', Type: 'Shorts', Location: 'Attic' },
+        { Size: '7', Type: 'Shorts', Location: 'Attic' },
+        { Size: 'XL', Type: 'Pants', Location: '' }, // not on the sizes list: after the listed ones
+        { Size: '7', Type: 'Pants', Location: 'Attic' },
+        { Size: '7', Type: 'Pants', Location: 'Dresser' },
+        { Size: '', Type: 'Pants', Location: '' }, // no size: last
+    ];
+    assert.deepEqual(sortClothes(settings, lines).map(r => `${r.Size}/${r.Type}/${r.Location}`),
+        ['7/Pants/Dresser', '7/Pants/Attic', '7/Shorts/Attic', '8/Shorts/Attic', 'XL/Pants/', '/Pants/']);
+});

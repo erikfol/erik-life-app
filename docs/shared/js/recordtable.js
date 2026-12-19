@@ -68,6 +68,10 @@ const numberOf = v => {
  *            without it there's no ⚙ Columns. sharedBy: where else those columns show (e.g. "every pet's Records").
  *            Rows passed in and handed to save keep every column, even ones the page doesn't know (added with
  *            ⚙ Columns, or by hand), so the page's load and save must keep them too (shared/js/csv.js tableRows/tableCSV).
+ *   order:   rows => rows in the order they belong (e.g. Kid Clothes: by size): the table keeps itself in that order — shown
+ *            that way, and saved that way (a new entry drops into its place on Save) — and has no ↑ ↓. orderText says
+ *            what the order is ('by size, then type').
+ *   rowClass: row => a class for its row in the read-only view (e.g. to band groups of rows)
  * Every table looks like Health → Dental → Records: it scrolls inside a box about a screen tall (column names on top,
  * Total at the bottom and the first column on the left stay in view), and each text is cut to a few lines until it's
  * clicked. Rows are shown in the order they're saved in. Editing starts in the order the read-only view shows (so a
@@ -75,7 +79,8 @@ const numberOf = v => {
  * without).
  * Returns { hasUnsavedEdits() }.
  */
-export function recordTable(container, { columns: base, rows: initial, save, choices = {}, filesDir = '', rowActions = [], columnsId = '', sharedBy = '' }) {
+export function recordTable(container, { columns: base, rows: initial, save, choices = {}, filesDir = '', rowActions = [], columnsId = '', sharedBy = '',
+    order = null, orderText = '', rowClass }) {
     const tableNo = ++tableCount;
     // cols: every column, in the table's saved order, the ones taken off marked hidden; editCols: the typed-in ones (all
     // saved, taken off or not); onTable: the ones on the table. title: the name a column shows.
@@ -85,7 +90,7 @@ export function recordTable(container, { columns: base, rows: initial, save, cho
     const title = c => c.label || c.name;
     const valueOf = (c, r) => (c.calc ? c.calc(r) : r[c.name]);
     // shown: the rows in the read-only view's order; colDraft: the columns while ⚙ Columns is open
-    const state = { rows: initial, draft: null, original: null, shown: null, colDraft: null, colOriginal: null };
+    const state = { rows: order ? order(initial) : initial, draft: null, original: null, shown: null, colDraft: null, colOriginal: null };
     const dlId = c => `dl-${tableNo}-${cols.indexOf(c)}`;
     const dirOf = c => c.dir || filesDir;
     const nounOf = c => c.noun || 'file';
@@ -214,8 +219,9 @@ export function recordTable(container, { columns: base, rows: initial, save, cho
         readEl.hidden = false;
         tools.innerHTML = `<button type="button" class="small" data-edit>✎ Edit</button>
             ${columnsId ? '<button type="button" class="small" data-columns title="Move, rename, add or remove columns">⚙ Columns</button>' : ''}
-            <span class="muted edit-hint">Click a column name to sort, or ▾ to sort and filter. Turn on editing to add,
-                change, remove or reorder entries — it starts in the order shown, and Save keeps that order.${columnsId
+            <span class="muted edit-hint">Click a column name to sort, or ▾ to sort and filter. ${order
+                ? `Turn on editing to add, change or remove entries. The entries keep themselves in order (${esc(orderText || 'their own order')}).`
+                : 'Turn on editing to add, change, remove or reorder entries — it starts in the order shown, and Save keeps that order.'}${columnsId
                 ? ' ⚙ Columns moves, renames, adds or removes columns.' : ''}</span>`;
         tools.querySelector('[data-edit]').onclick = startEdit;
         if (columnsId) tools.querySelector('[data-columns]').onclick = startColumns;
@@ -229,6 +235,7 @@ export function recordTable(container, { columns: base, rows: initial, save, cho
             empty: state.rows.length ? 'No entries match the filters' : 'No entries yet. Press Edit to add one.',
             footer: onTable.some(c => c.kind === 'money' && c.total !== false) ? totalRow : undefined,
             onChange: visible => { state.shown = visible; },
+            rowClass,
         });
     };
 
@@ -279,7 +286,7 @@ export function recordTable(container, { columns: base, rows: initial, save, cho
         const lists = typed.filter(c => c.kind === 'suggest').map(c =>
             `<datalist id="${dlId(c)}">${suggestions(c).map(v => `<option value="${esc(v)}">`).join('')}</datalist>`).join('');
         tbl.innerHTML = `<thead><tr><th></th>${typed.map(c => `<th>${esc(title(c))}${c.kind === 'end' ? ' <span class="muted">(blank = ongoing)</span>' : ''}</th>`).join('')}<th>${lists}</th></tr></thead>
-            <tbody>${state.draft.map((r, i) => `<tr><td class="move">${moveButtons()}</td>${typed.map(c => `<td>${input(c, i, r[c.name])}</td>`).join('')}
+            <tbody>${state.draft.map((r, i) => `<tr><td class="move">${order ? '' : moveButtons()}</td>${typed.map(c => `<td>${input(c, i, r[c.name])}</td>`).join('')}
                 <td class="remove"><button type="button" class="danger" data-remove="${i}" title="Remove this entry" aria-label="Remove this entry">✕</button></td></tr>`).join('')
                 || `<tr><td colspan="${typed.length + 2}" class="muted">No entries. Press ＋ Add entry.</td></tr>`}</tbody>`;
         markChanged();
@@ -309,7 +316,7 @@ export function recordTable(container, { columns: base, rows: initial, save, cho
         readEl.hidden = true;
         readEl.innerHTML = '';
         editWrap.hidden = false;
-        tools.innerHTML = `<span class="muted edit-hint">Editing — changed cells are highlighted. ↑ ↓ move an entry. Nothing is written until you press Save.</span>`;
+        tools.innerHTML = `<span class="muted edit-hint">Editing — changed cells are highlighted. ${order ? `A new entry goes to its place (${esc(orderText || 'in order')}) when you press Save.` : '↑ ↓ move an entry.'} Nothing is written until you press Save.</span>`;
         actions.hidden = false;
         drawEdit();
     }
@@ -428,6 +435,7 @@ export function recordTable(container, { columns: base, rows: initial, save, cho
             if (bad) return toast(`${label(bad)}: ${title(c)} “${bad[c.name]}” isn't a number — fix it, then Save.`, 'bad');
             for (const r of rows) r[c.name] = String(numberOf(r[c.name])); // '52,340' is stored as 52340, '$1,250' as 1250
         }
+        if (order) rows.splice(0, rows.length, ...order(rows));
         const btn = container.querySelector('[data-save]');
         btn.disabled = true;
         try {

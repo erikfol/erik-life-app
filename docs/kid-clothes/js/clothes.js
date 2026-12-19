@@ -84,6 +84,23 @@ export async function saveSold(rows) {
     await writeTracked(SOLD_PATH, tableCSV(SOLD_COLUMNS.map(c => c.name), rows));
 }
 
+/**
+ * The clothes lines in their place: by size, then type, then location, each in the Lists page's order (one not on its
+ * list after the listed ones, A–Z; blank last). Lines alike in all three keep their order.
+ */
+export function sortClothes(settings, rows) {
+    const rank = list => {
+        const at = new Map(list.map((v, i) => [v, i]));
+        return v => (v === '' ? [2, ''] : at.has(v) ? [0, at.get(v)] : [1, v]);
+    };
+    const keys = [['Size', rank(settings.sizes.map(z => z.name))], ['Type', rank(settings.types.map(t => t.name))], ['Location', rank(settings.locations)]];
+    const cmp = (a, b) => (a[0] - b[0]) || (typeof a[1] === 'number' ? a[1] - b[1] : String(a[1]).localeCompare(String(b[1]), undefined, { numeric: true }));
+    return rows.map((r, i) => ({ r, i })).sort((x, y) => {
+        for (const [k, f] of keys) { const c = cmp(f((x.r[k] || '').trim()), f((y.r[k] || '').trim())); if (c) return c; }
+        return x.i - y.i;
+    }).map(x => x.r);
+}
+
 /** How many pieces a line is: its How many, or 1 when that's blank (a line is at least one thing). */
 export function piecesOf(row) {
     const s = String(row['How many'] ?? '').trim();
