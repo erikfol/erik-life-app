@@ -101,6 +101,35 @@ export function sortClothes(settings, rows) {
     }).map(x => x.r);
 }
 
+/** The same thing in the same place: size, type and location alike (spaces around them don't count). */
+const samePlace = (a, b) => ['Size', 'Type', 'Location'].every(k => (a[k] || '').trim() === (b[k] || '').trim());
+
+/**
+ * Move `n` pieces of line `i` to location `to`: they come off that line (gone when none are left) and go onto the
+ * line with the same size and type already there (its notes gain this line's, if different), or onto a new line
+ * like it. Returns the new rows (the ones passed in are left alone).
+ */
+export function moveClothes(rows, i, n, to) {
+    const from = rows[i], have = piecesOf(from);
+    if (!from || !(n >= 1) || n > have || !to.trim()) throw new Error('Nothing to move');
+    const out = rows.map(r => ({ ...r }));
+    const dest = { ...from, Location: to.trim() };
+    const j = out.findIndex((r, k) => k !== i && samePlace(r, dest));
+    if (j >= 0) {
+        const t = out[j], notes = [t.Notes, from.Notes].map(x => (x || '').trim()).filter(Boolean);
+        t['How many'] = String(piecesOf(t) + n);
+        t.Notes = [...new Set(notes)].join('; ');
+    }
+    if (n === have) {
+        if (j >= 0) out.splice(i, 1);
+        else out[i] = { ...dest, 'How many': String(n) };
+    } else {
+        out[i]['How many'] = String(have - n);
+        if (j < 0) out.splice(i + 1, 0, { ...dest, 'How many': String(n) });
+    }
+    return out;
+}
+
 /** How many pieces a line is: its How many, or 1 when that's blank (a line is at least one thing). */
 export function piecesOf(row) {
     const s = String(row['How many'] ?? '').trim();

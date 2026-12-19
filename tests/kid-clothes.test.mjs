@@ -65,3 +65,23 @@ test('clothes lines keep together: size, then type, then location, as on the lis
     assert.deepEqual(sortClothes(settings, lines).map(r => `${r.Size}/${r.Type}/${r.Location}`),
         ['7/Pants/Dresser', '7/Pants/Attic', '7/Shorts/Attic', '8/Shorts/Attic', 'XL/Pants/', '/Pants/']);
 });
+
+test('moving pieces: part of a line, all of it, onto a line already there', async () => {
+    const { moveClothes } = await import('../docs/kid-clothes/js/clothes.js');
+    const lines = [
+        { Size: 'XS', Type: 'T-shirts', 'How many': '2', Location: 'Closet A', Notes: 'red' },
+        { Size: 'XS', Type: 'T-shirts', 'How many': '1', Location: 'Closet B', Notes: '' },
+        { Size: 'XS', Type: 'Pants', 'How many': '', Location: 'Closet A', Notes: '' }, // blank = 1
+    ];
+    const show = r => r.map(x => `${x.Type}/${x['How many']}/${x.Location}/${x.Notes}`);
+    // 1 of 2 to B: onto B's line, notes with it
+    assert.deepEqual(show(moveClothes(lines, 0, 1, 'Closet B')), ['T-shirts/1/Closet A/red', 'T-shirts/2/Closet B/red', 'Pants//Closet A/']);
+    // all of them to B: A's line goes
+    assert.deepEqual(show(moveClothes(lines, 0, 2, 'Closet B')), ['T-shirts/3/Closet B/red', 'Pants//Closet A/']);
+    // 1 of 2 to a new place: a new line after it
+    assert.deepEqual(show(moveClothes(lines, 0, 1, 'Attic')), ['T-shirts/1/Closet A/red', 'T-shirts/1/Attic/red', 'T-shirts/1/Closet B/', 'Pants//Closet A/']);
+    // the whole line to a new place: it just changes place
+    assert.deepEqual(show(moveClothes(lines, 2, 1, 'Attic')), ['T-shirts/2/Closet A/red', 'T-shirts/1/Closet B/', 'Pants/1/Attic/']);
+    assert.equal(lines[0]['How many'], '2'); // the rows passed in are left alone
+    assert.throws(() => moveClothes(lines, 0, 3, 'Attic'));
+});
